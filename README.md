@@ -16,6 +16,20 @@ web panel.
 - **Web panel** (installable as an app on your phone): remote, channels, Kick sign-in,
   settings, Home Assistant, security, logs. English and Turkish.
 
+![TV home screen: who you follow is live, weather, sensors](docs/screenshots/tv-home.jpg)
+
+Press ◀ ▶ while watching to bring up the channel strip over the stream:
+
+![Channel strip over a stream](docs/screenshots/tv-strip.jpg)
+
+The web panel, on a phone and on a computer:
+
+![Panel on a phone: remote, Kick sign-in, display settings](docs/screenshots/panel-phone.jpg)
+
+![Panel on a computer](docs/screenshots/panel-desktop.jpg)
+
+<sub>Screenshots use made-up channels.</sub>
+
 ## Requirements
 
 - Raspberry Pi 4/5 with Raspberry Pi OS (Bookworm or newer, desktop / labwc)

@@ -29,11 +29,11 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);overflow:hid
 </style></head><body><div id=s></div>
 <script>
 const N = 6, esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const fmt = n => n >= 1000 ? (n / 1000).toFixed(1).replace('.0', '') + 'B' : String(n ?? '');
+const fmt = (n, k) => n >= 1000 ? (n / 1000).toFixed(1).replace('.0', '') + k : String(n ?? '');   // k: 'K', or 'B' (bin) in Turkish
 const fit = () => document.getElementById('s').style.transform = `scale(${innerWidth / 1920})`;
 addEventListener('resize', fit); fit();
-const S = {en: {empty: 'Nobody you follow is live right now', live: 'LIVE NOW', k: ['select', 'switch', 'BACK', 'close'], now: 'WATCHING'},
-           tr: {empty: 'Takip ettiğin kimse şu an yayında değil', live: 'CANLI YAYINLAR', k: ['seç', 'geç', 'GERİ', 'kapat'], now: 'İZLENİYOR'}};
+const S = {en: {k1: 'K', empty: 'Nobody you follow is live right now', live: 'LIVE NOW', k: ['select', 'switch', 'BACK', 'close'], now: 'WATCHING'},
+           tr: {k1: 'B', empty: 'Takip ettiğin kimse şu an yayında değil', live: 'CANLI YAYINLAR', k: ['seç', 'geç', 'GERİ', 'kapat'], now: 'İZLENİYOR'}};
 window.render = ({live = [], sel = 0, cur = '', lang = 'en'}) => {
   const s = document.getElementById('s'), t = S[lang] || S.en;
   if (!live.length) { s.innerHTML = `<div class=empty>${t.empty}</div>`; return true; }
@@ -44,7 +44,7 @@ window.render = ({live = [], sel = 0, cur = '', lang = 'en'}) => {
    <div class=row>${live.slice(start, start + N).map((x, i) => `
     <div class="card${start + i === sel ? ' sel' : ''}">
      <div class=th style="background-image:url('${esc(x.thumb)}')">
-      ${x.channel === cur ? `<span class=now>${t.now}</span>` : ''}<span class=vc>${fmt(x.viewers)}</span></div>
+      ${x.channel === cur ? `<span class=now>${t.now}</span>` : ''}<span class=vc>${fmt(x.viewers, t.k1)}</span></div>
      <div class=nm>${esc(x.name || x.channel)}</div><div class=ct>${esc(x.category)}</div></div>`).join('')}</div>`;
   return true;
 };

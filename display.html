@@ -102,7 +102,7 @@ const ICON={sun:'<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M
 const icon=(n,c='')=>`<svg class="ic ${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
 const wIcon=c=>c==null?'partly':c<=0?'sun':c<=2?'partly':c<=48?'cloud':(c>=71&&c<=77)||c===85||c===86?'snow':c>=95?'storm':'rain';
 const esc=s=>(s==null?'':''+s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const fmt=n=>n>=1000?(n/1000).toFixed(1).replace('.0','')+'B':''+(n||0);
+const fmt=n=>n>=1000?(n/1000).toFixed(1).replace('.0','')+(L==='tr'?'B':'K'):''+(n||0);   // B = bin (thousand) in Turkish
 const $=id=>document.getElementById(id);
 const nm=c=>c.name||c.channel;
 const thumb=c=>c.thumb||'';   // Kick rejects extra query params (400), so no cache-buster
