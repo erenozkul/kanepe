@@ -25,7 +25,7 @@ web panel.
 ## Install
 
 ```bash
-git clone https://github.com/<you>/kanepe.git ~/kanepe
+git clone https://github.com/erenozkul/kanepe.git ~/kanepe
 cd ~/kanepe && ./install.sh
 ```
 
