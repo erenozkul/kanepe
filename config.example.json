@@ -1,0 +1,13 @@
+{
+  "lang": "en",
+  "home_url": "http://localhost:8080/display",
+  "display_output": "HDMI-A-1",
+  "mode_video": "1920x1080@60Hz",
+  "mode_static": "3840x2160@30Hz",
+  "favorites": [],
+  "ha_url": "",
+  "ha_token": "",
+  "ha_notify": ["persistent_notification"],
+  "ha_entities": [],
+  "printer_host": ""
+}

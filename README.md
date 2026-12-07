@@ -1,0 +1,127 @@
+# TV Kiosk
+
+Turn a Raspberry Pi behind your TV into a living-room screen for **Kick** live streams
+and your home dashboard, driven by the **TV's own remote** (HDMI-CEC) and a phone-friendly
+web panel.
+
+- **Home screen**: who you follow is live (big preview, card row, auto-slide), clock,
+  weather, Home Assistant sensors, Pi health. A dim clock at night.
+- **Streams** play in `mpv` with hardware decoding. ◀ ▶ on the remote opens a
+  channel strip over the video, OK switches, BACK returns home.
+- **Notifications**: "X went live" on the TV; health alerts (Pi too hot, stream keeps
+  dropping, remote service down) to Home Assistant.
+- **Printer camera** picture-in-picture while a Klipper/Moonraker printer is printing.
+- **Web panel** (installable as an app on your phone): remote, channels, Kick sign-in,
+  settings, Home Assistant, security, logs. English and Turkish.
+
+## Requirements
+
+- Raspberry Pi 4/5 with Raspberry Pi OS (Bookworm or newer, desktop / labwc)
+- A TV with HDMI-CEC (for the remote; everything else works without it)
+- A Kick account (the followed-channels list needs your session)
+
+## Install
+
+```bash
+git clone https://github.com/<you>/tv-kiosk.git ~/tv-kiosk
+cd ~/tv-kiosk && ./install.sh
+```
+
+The script installs the packages, a Python venv, the services and the labwc kiosk
+session. Then enable desktop autologin (`sudo raspi-config` → System → Auto login),
+reboot, and open `http://<pi-address>:8080` on your phone.
+
+## First run
+
+1. **Set a panel password.** Until one is set the panel and API are open to your
+   whole network, so do this first.
+2. **Kick → Sign in with Kick.** kick.com opens in a headless browser on the Pi and is
+   mirrored into the panel: tap the picture, type into the box under it, press Send.
+   2FA works. Once Kick accepts you the session is saved on the Pi and the browser closes.
+   (Kick's public API has no "followed channels" endpoint, so the kiosk uses your
+   website session. It never leaves the Pi.)
+3. **Display / Home Assistant / Printer** tabs: language, night hours, sensors, etc.
+
+### Add to home screen
+
+- **iPhone**: Safari → Share → *Add to Home Screen*. Works over plain HTTP.
+- **Android**: Chrome only installs web apps served over HTTPS. Over HTTP use
+  *Add to Home screen* (a shortcut), or put the panel behind HTTPS (e.g. a reverse
+  proxy or Tailscale Serve) to get the full app and offline shell.
+
+## Security
+
+| Who | How it gets in |
+|-----|----------------|
+| Browsers | Panel password → 30-day session cookie (HttpOnly, SameSite=Lax) |
+| Automations | API key: `Authorization: Bearer tvk_…` (Security tab; shown once) |
+| The Pi itself | Requests from localhost are trusted (TV pages, remote listener) |
+
+Passwords are PBKDF2-hashed; session tokens and the API key are stored only as
+SHA-256 hashes in `auth.json` (mode 600). Sign-in is rate-limited per address.
+Browser requests to the API must carry an `X-TVK: 1` header, which blocks
+cross-site requests. The panel is meant for your home network; do not expose
+port 8080 to the internet.
+
+## API
+
+Base: `http://<pi-address>:8080`. With a password set, send the API key header.
+Every endpoint accepts `GET` with query parameters or `POST` with JSON.
+
+| Action | Path | Parameters |
+|--------|------|-----------|
+| Open a Kick channel | `/open_kick` | `channel` |
+| Open the Nth live channel | `/open_live` | `i` |
+| Open any web page | `/open_url` | `url` |
+| Home screen | `/go_home` | |
+| Remote key | `/remote_key` | `key`: up, down, left, right, ok, back, pip |
+| Toggle printer PiP | `/pip_toggle` | |
+| Status | `/status` | |
+| Health (no auth) | `/healthz` | |
+
+```bash
+curl -H "Authorization: Bearer $TVK_KEY" "http://tvkiosk.local:8080/open_kick?channel=somechannel"
+```
+
+### Home Assistant
+
+[`ha/configuration.yaml`](ha/configuration.yaml) has `rest_command`s, a status sensor and
+template sensors. Put the key in `secrets.yaml` as
+`tv_kiosk_auth: "Bearer tvk_…"`.
+
+## How it works
+
+| Layer | What | Started by |
+|-------|------|-----------|
+| Session | labwc (Wayland), autologin | Raspberry Pi OS |
+| Home screen | `kiosk.sh` → Chromium `--kiosk` on `/display`, restart loop | labwc autostart |
+| Streams | `play_kick.sh` → streamlink → mpv (V4L2 H.264) | controller |
+| Channel strip | second Chromium window `/strip`, shown/hidden with `wlrctl` | controller |
+| Controller | `controller.py`: HTTP API + panel on :8080, CDP to Chromium | `systemd --user` |
+| Remote | `remote_listener.py`: CEC keys → controller | system service |
+| TV power | `tv_power_monitor.sh`: CEC standby/on → stop/start browser | `systemd --user` |
+
+The last shown channel/page is kept in `state.json` and restored after a crash or reboot.
+
+## Files
+
+| File | Purpose |
+|------|---------|
+| `config.json` | Settings (created from `config.example.json`; the panel edits it) |
+| `kick_cookies.json` | Kick session (written by the sign-in) |
+| `auth.json` | Panel password hash, sessions, API key hash |
+
+## Troubleshooting
+
+```bash
+systemctl --user status tv-kiosk-controller      # controller
+journalctl --user -u tv-kiosk-controller -f
+tail -f ~/tv-kiosk/kiosk.log ~/tv-kiosk/mpv.log   # or System → Logs in the panel
+```
+
+Forgot the panel password? On the Pi: `rm ~/tv-kiosk/auth.json` and restart the
+controller; the panel asks for a new one.
+
+## License
+
+MIT

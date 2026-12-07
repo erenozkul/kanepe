@@ -1,0 +1,37 @@
+# Secrets — contain HA long-lived token / Kick session cookies
+config.json
+kick_cookies.json
+
+# Runtime artifacts (regenerated on the Pi)
+state.json
+*.log
+*.sock
+__pycache__/
+*.pyc
+
+# Python venv (recreated on deploy)
+venv/
+
+# Chromium kiosk profile
+chrome-profile/
+
+# macOS
+.DS_Store
+
+# Claude local
+.claude/
+
+# Panel auth (password hash, sessions, API key)
+auth.json
+auth.json.tmp
+
+# Chromium profiles: channel strip, Kick sign-in
+strip-profile/
+kick-login-profile/
+tv_off
+
+# Design mockups (local only)
+mockups/
+
+# Personal Home Assistant dashboard (device-specific; the web panel replaces it)
+ha/tv_kiosk_dashboard.yaml

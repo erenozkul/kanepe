@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<labwc_config>
+  <windowRules>
+    <windowRule title="pipcam" matchOnce="false" skipTaskbar="yes" skipWindowSwitcher="yes" serverDecoration="no">
+      <action name="ResizeTo" width="480" height="360"/>
+      <action name="MoveTo" x="1416" y="24"/>
+      <action name="ToggleAlwaysOnTop"/>
+    </windowRule>
+    <!-- no skipTaskbar: it would hide the window from wlrctl (foreign-toplevel) -->
+    <windowRule title="chanstrip*" matchOnce="false" skipWindowSwitcher="yes" serverDecoration="no">
+      <action name="ResizeTo" width="1920" height="340"/>
+      <action name="MoveTo" x="0" y="740"/>
+      <action name="ToggleAlwaysOnTop"/>
+      <action name="Iconify"/>
+    </windowRule>
+  </windowRules>
+</labwc_config>

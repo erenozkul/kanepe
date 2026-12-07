@@ -1,0 +1,11 @@
+[Unit]
+Description=TV Kiosk Remote (HDMI-CEC key input)
+After=tv-kiosk-controller.service
+
+[Service]
+ExecStart=/usr/bin/python3 /home/pi/tv-kiosk/remote_listener.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,32 @@
+[
+  {
+    "name": "session_token",
+    "value": "YOUR_KICK_SESSION_TOKEN",
+    "domain": ".kick.com",
+    "path": "/",
+    "secure": true,
+    "httpOnly": true,
+    "expires": -1,
+    "sameSite": "Lax"
+  },
+  {
+    "name": "kick_session",
+    "value": "YOUR_KICK_SESSION_COOKIE",
+    "domain": ".kick.com",
+    "path": "/",
+    "secure": true,
+    "httpOnly": true,
+    "expires": -1,
+    "sameSite": "Lax"
+  },
+  {
+    "name": "XSRF-TOKEN",
+    "value": "YOUR_KICK_XSRF_TOKEN",
+    "domain": ".kick.com",
+    "path": "/",
+    "secure": true,
+    "httpOnly": false,
+    "expires": -1,
+    "sameSite": "Lax"
+  }
+]

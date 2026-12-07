@@ -1,0 +1,494 @@
+<!doctype html><html lang=en><head><meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="google" content="notranslate">
+<title>TV Kiosk</title>
+<link rel=manifest href="/static/manifest.webmanifest">
+<link rel=icon href="/static/icon-192.png">
+<link rel=apple-touch-icon href="/static/apple-touch-icon.png">
+<meta name=apple-mobile-web-app-capable content=yes>
+<meta name=mobile-web-app-capable content=yes>
+<meta name=apple-mobile-web-app-status-bar-style content=default>
+<meta name=apple-mobile-web-app-title content="TV Kiosk">
+<meta name=theme-color content="#FAFAF9" media="(prefers-color-scheme: light)">
+<meta name=theme-color content="#0C0C0D" media="(prefers-color-scheme: dark)">
+<style>
+/* Design "C · Sade": light Swiss/minimal, hairline lists, one accent; dark when the system is. */
+@font-face{font-family:"DM Sans";src:url(/fonts/DMSans.ttf);font-weight:100 1000}
+:root{--bg:#FAFAF9;--card:#fff;--fg:#0A0A0A;--mut:#6B6B6B;--line:#E7E5E4;--in:#D6D3D1;
+ --acc:#16A34A;--accbg:#DCFCE7;--bad:#DC2626;--badbg:#FEE2E2;--live:#DC2626;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0C0C0D;--card:#141416;--fg:#F5F5F4;--mut:#A3A3A3;--line:#262629;--in:#3A3A3E;
+ --acc:#4ADE80;--accbg:#14361F;--bad:#F87171;--badbg:#3B1414;--live:#F87171;color-scheme:dark}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 "DM Sans",system-ui,-apple-system,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.hide{display:none!important}
+svg{flex:none}
+/* layout */
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(env(safe-area-inset-top) + 14px) 20px 0;border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;max-width:1100px;margin:0 auto}
+h1{font-size:28px;line-height:1.1;margin:0;letter-spacing:-.5px}
+.sub{color:var(--mut);font-size:14px;margin-top:2px}
+.lng{display:flex;border:1px solid var(--fg)}.lng button{border:0;background:none;padding:6px 10px;font-size:13px;font-weight:700;cursor:pointer;min-height:36px}
+.lng .on{background:var(--fg);color:var(--bg)}
+nav{display:flex;gap:22px;overflow-x:auto;scrollbar-width:none;max-width:1100px;margin:12px auto 0}
+nav::-webkit-scrollbar{display:none}
+nav a{flex:none;padding:6px 0 10px;color:var(--mut);text-decoration:none;font-size:15px;white-space:nowrap;border-bottom:2px solid transparent}
+nav a.on{color:var(--fg);font-weight:700;border-color:var(--fg)}
+main{max-width:1100px;margin:0 auto;padding:20px 20px calc(env(safe-area-inset-bottom) + 40px)}
+section{display:none}section.on{display:block}
+.cols{display:grid;gap:28px}
+@media (min-width:900px){.cols{grid-template-columns:260px 1fr;gap:48px}main{padding-top:30px}}
+aside h2{font-size:26px;margin:0 0 6px;letter-spacing:-.5px}aside p{color:var(--mut);font-size:14px;margin:0}
+h3{font-size:12px;letter-spacing:1.5px;color:var(--mut);margin:26px 0 6px;font-weight:700;text-transform:uppercase}
+h3:first-child{margin-top:0}
+/* rows & forms */
+.fr{display:grid;gap:8px;padding:14px 0;border-bottom:1px solid var(--line)}
+@media (min-width:600px){.fr{grid-template-columns:220px 1fr;gap:20px;align-items:center}}
+.fr label b{display:block;font-weight:700;font-size:15px}.fr label span{color:var(--mut);font-size:13px}
+input[type=text],input[type=password],input[type=url],input[type=time],input[type=number],select,textarea{
+ width:100%;min-height:44px;border:1px solid var(--in);background:var(--card);padding:8px 12px;border-radius:0;font-size:16px}
+textarea{min-height:70px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>input{flex:1;min-width:140px}
+.bt{min-height:44px;padding:0 16px;border:1px solid var(--fg);background:var(--card);font-weight:700;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.bt.p{background:var(--fg);color:var(--bg)}.bt.d{border-color:var(--bad);color:var(--bad)}
+.bt:disabled{opacity:.45;cursor:default}
+.tag{display:inline-flex;gap:6px;align-items:center;background:var(--accbg);color:var(--acc);font-weight:700;font-size:13px;padding:4px 10px}
+.tag.no{background:var(--badbg);color:var(--bad)}
+.sw{position:relative;width:48px;height:28px;flex:none}.sw input{opacity:0;position:absolute;inset:0;margin:0;cursor:pointer}
+.sw i{position:absolute;inset:0;background:var(--in);border-radius:99px;transition:.15s}.sw i:after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.15s}
+.sw input:checked+i{background:var(--acc)}.sw input:checked+i:after{left:23px}
+.sw input:focus-visible+i{outline:2px solid var(--fg);outline-offset:2px}
+.msg{font-size:13px;min-height:18px;margin-top:6px}.msg.ok{color:var(--acc)}.msg.err{color:var(--bad)}
+.hint{color:var(--mut);font-size:13px}
+/* remote */
+.now{display:flex;gap:12px;align-items:center;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.now .im{width:112px;height:63px;background:var(--line) center/cover;flex:none}
+.now b{display:block;font-size:17px}.now span{font-size:13px;color:var(--mut)}
+.live{color:var(--live);font-weight:700;font-size:11px;letter-spacing:1px}
+.rem{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);margin-top:16px;max-width:420px}
+.rem button{background:var(--bg);height:68px;border:0;display:flex;align-items:center;justify-content:center;gap:6px;font-size:14px;font-weight:700;cursor:pointer;touch-action:manipulation}
+.rem button:active{background:var(--line)}
+.rem .ok{background:var(--fg);color:var(--bg);font-size:19px}.rem .ok:active{opacity:.8;background:var(--fg)}
+.vol{display:flex;align-items:center;gap:8px;margin-top:12px;max-width:420px}.vol .bar{flex:1;height:6px;background:var(--line)}.vol .bar i{display:block;height:100%;background:var(--fg)}
+.it{display:flex;align-items:center;gap:12px;min-height:60px;border-bottom:1px solid var(--line);padding:6px 0;cursor:pointer;background:none;border-left:0;border-right:0;border-top:0;width:100%;text-align:left}
+.it img{width:38px;height:38px;border-radius:50%;object-fit:cover;flex:none;background:var(--line)}
+.it b{flex:1;min-width:0;font-size:15px}.it small{display:block;font-weight:400;color:var(--mut);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it .v{font-size:13px;flex:none}.it.cur b:after{content:" ●";color:var(--live)}
+.empty{color:var(--mut);padding:14px 0}
+/* kick sign-in */
+.ol{margin:0 0 10px;padding:0;list-style:none;counter-reset:s}
+.ol li{counter-increment:s;display:flex;gap:12px;font-size:14px;padding:6px 0;color:var(--mut)}.ol li:before{content:counter(s);width:22px;height:22px;border-radius:50%;border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:12px;flex:none}
+.ol li.on{color:var(--fg);font-weight:700}.ol li.on:before{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.ol li.done:before{content:"✓";background:var(--accbg);color:var(--acc);border-color:var(--accbg)}
+.view{position:relative;width:100%;max-width:412px;aspect-ratio:412/800;border:1px solid var(--fg);background:#000;touch-action:none}
+.view img{width:100%;height:100%;display:block;cursor:pointer}
+.view .ld{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#aaa;font-size:14px}
+.keys{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;max-width:412px}.keys .bt{flex:1;min-width:64px;padding:0 8px}
+/* misc */
+.stats{display:flex;gap:28px;flex-wrap:wrap}.stats div{font-size:13px;color:var(--mut)}.stats b{display:block;font-size:24px;color:var(--fg)}
+pre.log{background:var(--card);border:1px solid var(--line);padding:10px;font-size:12px;max-height:360px;overflow:auto;white-space:pre-wrap;word-break:break-all;margin:8px 0 0}
+.ent{display:grid;grid-template-columns:1.6fr 1fr .8fr auto;gap:6px;margin-bottom:6px}
+.ent .bt{padding:0 12px}
+.keybox{border:1px solid var(--acc);background:var(--accbg);padding:10px 12px;margin-top:8px;word-break:break-all}
+/* auth screen */
+.auth{max-width:380px;margin:12vh auto 0;padding:0 20px}
+.auth h1{font-size:32px;margin-bottom:6px}.auth p{color:var(--mut);margin:0 0 20px}
+.auth input{margin-bottom:10px}.auth .bt{width:100%}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 20px);transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;font-size:14px;font-weight:700;z-index:9;transition:opacity .2s}
+.toast.hide{display:block!important;opacity:0;pointer-events:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+
+<div id=auth class="auth hide">
+ <h1 id=authTitle></h1><p id=authText></p>
+ <form id=authForm><label class=hide for=pw>Password</label>
+  <input id=pw type=password autocomplete=current-password required minlength=8>
+  <input id=pw2 type=password autocomplete=new-password class=hide minlength=8>
+  <button class="bt p" id=authBtn></button><div class="msg err" id=authMsg role=alert></div></form>
+</div>
+
+<div id=app class=hide>
+<header><div class=top><div><h1>TV Kiosk</h1><div class=sub id=statusLine>…</div></div>
+ <div class=lng role=group aria-label="Language"><button data-lang=tr>TR</button><button data-lang=en>EN</button></div></div>
+ <nav id=nav></nav></header>
+<main>
+
+<section id=s-remote><div class=cols>
+ <div>
+  <div class=now id=now></div>
+  <div class=rem>
+   <button data-key=back data-i18n-title=back><span data-ic=back></span><span data-i18n=back></span></button>
+   <button data-key=up aria-label="Up"><span data-ic=up data-s=26></span></button>
+   <button data-act=home><span data-ic=home></span><span data-i18n=home></span></button>
+   <button data-key=left aria-label="Left"><span data-ic=left data-s=26></span></button>
+   <button data-key=ok class=ok>OK</button>
+   <button data-key=right aria-label="Right"><span data-ic=right data-s=26></span></button>
+   <button data-act=pip><span data-ic=pip></span>PiP</button>
+   <button data-key=down aria-label="Down"><span data-ic=down data-s=26></span></button>
+   <button data-act=power><span data-ic=power></span><span id=powerLbl>TV</span></button>
+  </div>
+  <div class=vol><button class=bt data-tv=vol_down aria-label="Volume down">−</button><div class=bar><i id=volBar></i></div>
+   <span class=mono id=volTxt style="width:44px;text-align:right">–</span><button class=bt data-tv=vol_up aria-label="Volume up">+</button>
+   <button class=bt data-tv=mute data-i18n=mute></button></div>
+  <h3 data-i18n=open></h3>
+  <form class=row id=openForm><input id=openIn type=text autocapitalize=off autocorrect=off data-i18n-ph=openPh><button class="bt p" data-i18n=openBtn></button></form>
+ </div>
+ <div><h3><span data-i18n=liveNow></span> · <span id=liveN>0</span></h3><div id=liveList></div></div>
+</div></section>
+
+<section id=s-channels><div class=cols>
+ <aside><h2 data-i18n=channels></h2><p data-i18n=channelsTxt></p></aside>
+ <div><h3 data-i18n=favs></h3><div id=favList></div>
+  <div class=fr><label for=favIn><b data-i18n=favEdit></b><span data-i18n=favEditTxt></span></label>
+   <div><div class=row><input id=favIn type=text autocapitalize=off autocorrect=off><button class=bt data-save=favorites data-i18n=save></button></div><div class=msg id=m-favorites></div></div></div>
+  <h3><span data-i18n=liveNow></span></h3><div id=liveList2></div></div>
+</div></section>
+
+<section id=s-kick><div class=cols>
+ <aside><h2>Kick</h2><p data-i18n=kickTxt></p><p style="margin-top:14px"><span id=kickTag class=tag></span></p></aside>
+ <div>
+  <div id=kickIn class=hide>
+   <div class=fr><label><b data-i18n=kickSession></b><span data-i18n=kickStored></span></label><div class=row><span class=tag data-i18n=connected></span><button class="bt d" id=kickOut style="margin-left:auto" data-i18n=signOut></button></div></div>
+  </div>
+  <div id=kickOutBox>
+   <ol class=ol id=kickSteps><li data-i18n=step1></li><li data-i18n=step2></li><li data-i18n=step3></li></ol>
+   <div id=kickIdle><button class="bt p" id=kickStart data-i18n=kickStart></button><p class=hint data-i18n=kickStartTxt></p></div>
+   <div id=kickLive class=hide>
+    <div class=view id=view><img id=frame alt="kick.com"><div class=ld id=viewLd data-i18n=loading></div></div>
+    <form class=row style="max-width:412px;margin-top:8px" id=typeForm><input id=typeIn type=text autocapitalize=off autocorrect=off autocomplete=off data-i18n-ph=typePh><button class="bt p" data-i18n=send></button></form>
+    <div class=keys><button class=bt data-k=Backspace>⌫</button><button class=bt data-k=Tab>Tab</button><button class=bt data-k=Enter>Enter ⏎</button>
+     <button class=bt data-scroll=-300 aria-label="Scroll up">▲</button><button class=bt data-scroll=300 aria-label="Scroll down">▼</button><button class="bt d" id=kickCancel data-i18n=cancel></button></div>
+    <p class=hint data-i18n=typeTxt></p>
+   </div>
+   <div class="msg err" id=kickErr></div>
+   <details style="margin-top:22px"><summary class=hint data-i18n=manual></summary>
+    <p class=hint data-i18n=manualTxt></p>
+    <label class=hint>session_token</label><textarea id=ck1></textarea>
+    <label class=hint>kick_session</label><textarea id=ck2></textarea>
+    <label class=hint>XSRF-TOKEN</label><textarea id=ck3></textarea>
+    <button class=bt id=ckSave style="margin-top:8px" data-i18n=save></button><div class=msg id=m-ck></div></details>
+  </div>
+ </div>
+</div></section>
+
+<section id=s-display><div class=cols>
+ <aside><h2 data-i18n=display></h2><p data-i18n=displayTxt></p></aside>
+ <div>
+  <div class=fr><label for=f-lang><b data-i18n=language></b><span data-i18n=languageTxt></span></label><select id=f-lang data-f=lang><option value=tr>Türkçe</option><option value=en>English</option></select></div>
+  <div class=fr><label for=f-home_url><b data-i18n=homeUrl></b><span data-i18n=homeUrlTxt></span></label><input id=f-home_url type=url data-f=home_url placeholder="http://localhost:8080/display"></div>
+  <div class=fr><label for=f-night_enabled><b data-i18n=night></b><span data-i18n=nightTxt></span></label><label class=sw><input type=checkbox id=f-night_enabled data-f=night_enabled><i></i></label></div>
+  <div class=fr><label><b data-i18n=nightHours></b></label><div class=row><input type=time id=f-night_start data-f=night_start aria-label="Start"><span>–</span><input type=time id=f-night_end data-f=night_end aria-label="End"></div></div>
+  <div class=fr><label><b data-i18n=autoSlide></b><span data-i18n=autoSlideTxt></span></label><div class=row><input type=number min=5 max=600 id=f-auto_slide_idle data-f=auto_slide_idle aria-label="Idle seconds"><span data-i18n=sec></span><input type=number min=3 max=120 id=f-auto_slide_step data-f=auto_slide_step aria-label="Step seconds"><span data-i18n=sec></span></div></div>
+  <div class=fr><label for=f-notify_live><b data-i18n=notifyLive></b><span data-i18n=notifyLiveTxt></span></label><label class=sw><input type=checkbox id=f-notify_live data-f=notify_live><i></i></label></div>
+  <p><button class="bt p" data-save=display data-i18n=save></button></p><div class=msg id=m-display></div>
+ </div>
+</div></section>
+
+<section id=s-ha><div class=cols>
+ <aside><h2>Home Assistant</h2><p data-i18n=haTxt></p></aside>
+ <div>
+  <div class=fr><label for=f-ha_url><b data-i18n=haUrl></b></label><input id=f-ha_url type=url data-f=ha_url placeholder="http://homeassistant.local:8123"></div>
+  <div class=fr><label for=f-ha_token><b data-i18n=haToken></b><span data-i18n=haTokenTxt></span></label><input id=f-ha_token type=password autocomplete=off data-f=ha_token></div>
+  <div class=fr><label for=f-ha_notify><b data-i18n=haNotify></b><span data-i18n=haNotifyTxt></span></label><input id=f-ha_notify type=text autocapitalize=off data-f=ha_notify placeholder="persistent_notification, mobile_app_phone"></div>
+  <div class=fr><label><b data-i18n=haEnt></b><span data-i18n=haEntTxt></span></label><div><div id=ents></div><button class=bt id=entAdd data-i18n=add></button></div></div>
+  <p class=row><button class="bt p" data-save=ha data-i18n=save></button><button class=bt id=haTest data-i18n=haTest></button></p><div class=msg id=m-ha></div>
+ </div>
+</div></section>
+
+<section id=s-printer><div class=cols>
+ <aside><h2 data-i18n=printer></h2><p data-i18n=printerTxt></p></aside>
+ <div>
+  <div class=fr><label for=f-printer_host><b data-i18n=printerHost></b><span>Moonraker / Klipper</span></label><input id=f-printer_host type=text autocapitalize=off data-f=printer_host placeholder="192.168.1.50"></div>
+  <div class=fr><label for=f-pip_enabled><b data-i18n=pipOn></b><span data-i18n=pipOnTxt></span></label><label class=sw><input type=checkbox id=f-pip_enabled data-f=pip_enabled><i></i></label></div>
+  <p><button class="bt p" data-save=printer data-i18n=save></button></p><div class=msg id=m-printer></div>
+ </div>
+</div></section>
+
+<section id=s-security><div class=cols>
+ <aside><h2 data-i18n=security></h2><p data-i18n=securityTxt></p></aside>
+ <div>
+  <div class=fr><label><b data-i18n=password></b><span id=pwChanged></span></label>
+   <form id=pwForm><input type=password id=pwCur autocomplete=current-password data-i18n-ph=pwCur style="margin-bottom:6px"><div class=row><input type=password id=pwNew autocomplete=new-password minlength=8 data-i18n-ph=pwNew><button class=bt data-i18n=change></button></div><div class=msg id=m-pw></div></form></div>
+  <div class=fr><label><b data-i18n=apiKey></b><span class=mono>Authorization: Bearer …</span></label>
+   <div><div class=row><span class=mono id=keyInfo></span><button class="bt p" id=keyNew style="margin-left:auto" data-i18n=newKey></button></div><div id=keyBox class=hide><div class="keybox mono" id=keyVal></div><p class=row><button class=bt id=keyCopy data-i18n=copy></button><span class=hint data-i18n=keyOnce></span></p></div></div></div>
+  <div class=fr><label><b data-i18n=sessions></b><span data-i18n=sessionsTxt></span></label><div><div id=sessList></div><p class=row><button class=bt id=sessAll data-i18n=signOutOthers></button><button class="bt d" id=logout data-i18n=signOutHere></button></p></div></div>
+ </div>
+</div></section>
+
+<section id=s-system><div class=cols>
+ <aside><h2 data-i18n=system></h2><p data-i18n=systemTxt></p></aside>
+ <div>
+  <div class=stats id=stats></div>
+  <h3 data-i18n=services></h3><div id=svc></div>
+  <h3 data-i18n=actions></h3>
+  <p class=row><button class=bt data-sys=restart_browser data-i18n=restartBrowser></button><button class="bt d" data-sys=restart_controller data-i18n=restartCtl></button></p>
+  <p class=hint data-i18n=restartTxt></p>
+  <h3 data-i18n=logs></h3><div class=row><select id=logSel aria-label="Log"></select><button class=bt id=logLoad data-i18n=show></button></div><pre class="log mono hide" id=logOut></pre>
+ </div>
+</div></section>
+
+</main></div>
+<div class="toast hide" id=toast role=status aria-live=polite></div>
+
+<script>
+'use strict';
+const I = {
+ en:{remote:'Remote',channels:'Channels',kick:'Kick',display:'Display',ha:'Home Assistant',printer:'Printer camera',security:'Security',system:'System',
+  back:'Back',home:'Home',mute:'Mute',open:'Open on TV',openPh:'Kick channel or web address',openBtn:'Open',liveNow:'Live now',nothing:'Nothing is playing',
+  homeScreen:'Home screen',noLive:'Nobody you follow is live.',noKick:'Sign in with Kick to see who is live.',viewers:'viewers',
+  tvOn:'On',tvOff:'Off',turnOff:'TV off',turnOn:'TV on',
+  channelsTxt:'Favourites are always one tap away, live or not.',favs:'Favourites',favEdit:'Edit favourites',favEditTxt:'Channel names, comma separated',noFavs:'No favourites yet.',
+  kickTxt:'The followed-channels list needs your Kick session. Sign in on the Pi below; the session stays on the Pi.',
+  kickSession:'Kick session',kickStored:'Stored on the Pi',connected:'● Connected',notConnected:'Not connected',signOut:'Sign out',
+  step1:'A browser opens on the Pi',step2:'Sign in below (tap the person icon)',step3:'The session is saved automatically',
+  kickStart:'Sign in with Kick',kickStartTxt:'Accept or close the cookie banner first. 2FA and captchas work too.',loading:'Opening kick.com…',
+  typePh:'Type here, then Send',send:'Send',typeTxt:'Tap a field in the picture, type above, press Send. The picture updates every second.',cancel:'Cancel',
+  kickDone:'Signed in. Loading your channels…',kickFail:'The browser could not start: ',
+  manual:'Advanced: paste cookies instead',manualTxt:'On a computer: kick.com → DevTools → Application → Cookies. Copy these three values.',
+  displayTxt:'The TV home screen, night mode and notifications.',language:'Language',languageTxt:'TV screens and this panel',homeUrl:'Home screen',homeUrlTxt:'Built-in, or e.g. a Home Assistant dashboard',
+  night:'Night mode',nightTxt:'A dim clock instead of the home screen',nightHours:'Night hours',autoSlide:'Auto-slide',autoSlideTxt:'Wait, then step every',sec:'s',
+  notifyLive:'Went-live notice',notifyLiveTxt:'Show on the TV when someone you follow goes live',save:'Save',saved:'Saved',invalid:'Check the highlighted values',
+  haTxt:'Sensors on the home screen and health alerts (Pi too hot, stream keeps dropping, remote service down).',haUrl:'Address',haToken:'Long-lived token',haTokenTxt:'Leave blank to keep the current one',tokenSet:'•••••••• (set)',
+  haNotify:'Notify targets',haNotifyTxt:'persistent_notification or mobile_app_<phone>',haEnt:'Home screen sensors',haEntTxt:'entity_id · label · type (pm25 or empty)',add:'Add',remove:'Remove',
+  haTest:'Send test',haSent:'Sent to {n} target(s)',haNone:'Nothing sent: check the address, token and targets',
+  printerTxt:'Shows the 3D printer webcam over a stream while it prints. Leave the host empty to turn it off.',printerHost:'Printer host',pipOn:'Picture-in-picture',pipOnTxt:'Long-press OK on the remote toggles it',
+  securityTxt:'The panel asks for a password. Automations (Home Assistant rest_command) use the API key instead. Services on the Pi itself need neither.',
+  password:'Panel password',pwCur:'Current password',pwNew:'New password (8+ characters)',change:'Change',pwDone:'Password changed. Other devices were signed out.',pwWrong:'Current password is wrong',pwShort:'At least 8 characters',
+  changed:'Changed {d}',apiKey:'API key',newKey:'New key',noKey:'No key yet',keyCopy:'Copied',copy:'Copy',keyOnce:'Shown only now. The old key stops working.',
+  sessions:'Signed-in devices',sessionsTxt:'Browsers that can open this panel',thisDevice:'this device',lastSeen:'last seen',signOutOthers:'Sign out other devices',signOutHere:'Sign out',
+  systemTxt:'Pi health, services and logs.',cpu:'CPU',temp:'Temp',ram:'RAM',services:'Services',actions:'Actions',
+  restartBrowser:'Restart TV browser',restartCtl:'Restart controller',restartTxt:'Restarting the controller interrupts a playing stream for a few seconds.',logs:'Logs',show:'Show',
+  confirmRestart:'Restart the controller? A playing stream stops for a few seconds.',confirmLogout:'Remove the Kick session from the Pi?',
+  svc:{controller:'Controller',power:'TV power monitor',remote:'Remote listener',browser:'TV browser'},
+  setupT:'Set a password',setupP:'First run: choose a panel password (8+ characters).',setupB:'Save and continue',pw2:'Repeat password',mismatch:'Passwords do not match',
+  loginT:'Sign in',loginP:'Enter the panel password.',loginB:'Sign in',wrong:'Wrong password',wait:'Too many tries. Wait a minute.',
+  offline:'Controller unreachable',done:'Done'},
+ tr:{remote:'Kumanda',channels:'Kanallar',kick:'Kick',display:'Ekran',ha:'Home Assistant',printer:'Yazıcı kamerası',security:'Güvenlik',system:'Sistem',
+  back:'Geri',home:'Ana',mute:'Sessiz',open:'TV\'de aç',openPh:'Kick kanalı veya web adresi',openBtn:'Aç',liveNow:'Canlı yayınlar',nothing:'Şu an bir şey oynamıyor',
+  homeScreen:'Ana ekran',noLive:'Takip ettiğin kimse yayında değil.',noKick:'Kimin yayında olduğunu görmek için Kick ile giriş yap.',viewers:'izleyici',
+  tvOn:'Açık',tvOff:'Kapalı',turnOff:'TV kapat',turnOn:'TV aç',
+  channelsTxt:'Favoriler, yayında olsun olmasın tek dokunuşla açılır.',favs:'Favoriler',favEdit:'Favorileri düzenle',favEditTxt:'Kanal adları, virgülle',noFavs:'Henüz favori yok.',
+  kickTxt:'Takip ettiğin kanalların listesi Kick oturumuna ihtiyaç duyar. Aşağıda Pi üzerinde giriş yap; oturum Pi\'de kalır.',
+  kickSession:'Kick oturumu',kickStored:'Pi\'de saklanır',connected:'● Bağlı',notConnected:'Bağlı değil',signOut:'Çıkış yap',
+  step1:'Pi\'de bir tarayıcı açılır',step2:'Aşağıda giriş yap (kişi simgesine dokun)',step3:'Oturum otomatik kaydedilir',
+  kickStart:'Kick ile giriş yap',kickStartTxt:'Önce çerez bildirimini kabul et ya da kapat. 2FA ve robot doğrulaması da çalışır.',loading:'kick.com açılıyor…',
+  typePh:'Buraya yaz, sonra Gönder',send:'Gönder',typeTxt:'Resimde bir alana dokun, yukarıya yaz, Gönder\'e bas. Resim saniyede bir yenilenir.',cancel:'İptal',
+  kickDone:'Giriş yapıldı. Kanalların yükleniyor…',kickFail:'Tarayıcı açılamadı: ',
+  manual:'Gelişmiş: çerezleri yapıştır',manualTxt:'Bilgisayarda: kick.com → Geliştirici araçları → Application → Cookies. Bu üç değeri kopyala.',
+  displayTxt:'TV ana ekranı, gece modu ve bildirimler.',language:'Dil',languageTxt:'TV ekranları ve bu panel',homeUrl:'Ana ekran',homeUrlTxt:'Dahili ekran ya da ör. bir Home Assistant panosu',
+  night:'Gece modu',nightTxt:'Ana ekran yerine soluk bir saat',nightHours:'Gece saatleri',autoSlide:'Otomatik geçiş',autoSlideTxt:'Bekle, sonra şu aralıkla geç',sec:'sn',
+  notifyLive:'Yayın bildirimi',notifyLiveTxt:'Takip ettiğin biri yayına başlayınca TV\'de göster',save:'Kaydet',saved:'Kaydedildi',invalid:'İşaretli değerleri kontrol et',
+  haTxt:'Ana ekrandaki sensörler ve sağlık uyarıları (Pi ısındı, yayın kopuyor, kumanda servisi durdu).',haUrl:'Adres',haToken:'Uzun ömürlü token',haTokenTxt:'Değiştirmeyeceksen boş bırak',tokenSet:'•••••••• (ayarlı)',
+  haNotify:'Bildirim hedefleri',haNotifyTxt:'persistent_notification ya da mobile_app_<telefon>',haEnt:'Ana ekran sensörleri',haEntTxt:'entity_id · etiket · tür (pm25 ya da boş)',add:'Ekle',remove:'Sil',
+  haTest:'Test gönder',haSent:'{n} hedefe gönderildi',haNone:'Gönderilemedi: adres, token ve hedefleri kontrol et',
+  printerTxt:'Yazıcı baskıdayken web kamerasını yayının üstünde gösterir. Kapatmak için adresi boş bırak.',printerHost:'Yazıcı adresi',pipOn:'Resim içinde resim',pipOnTxt:'Kumandada OK\'ye uzun basınca açılıp kapanır',
+  securityTxt:'Panel şifre ister. Otomasyonlar (Home Assistant rest_command) bunun yerine API anahtarı kullanır. Pi\'nin kendi servisleri ikisinden de muaf.',
+  password:'Panel şifresi',pwCur:'Mevcut şifre',pwNew:'Yeni şifre (en az 8 karakter)',change:'Değiştir',pwDone:'Şifre değişti. Diğer cihazların oturumu kapatıldı.',pwWrong:'Mevcut şifre yanlış',pwShort:'En az 8 karakter',
+  changed:'Son değişiklik: {d}',apiKey:'API anahtarı',newKey:'Yeni anahtar',noKey:'Henüz anahtar yok',keyCopy:'Kopyalandı',copy:'Kopyala',keyOnce:'Sadece şimdi gösterilir. Eski anahtar artık çalışmaz.',
+  sessions:'Giriş yapılmış cihazlar',sessionsTxt:'Bu paneli açabilen tarayıcılar',thisDevice:'bu cihaz',lastSeen:'son',signOutOthers:'Diğer cihazlardan çık',signOutHere:'Çıkış yap',
+  systemTxt:'Pi sağlığı, servisler ve kayıtlar.',cpu:'CPU',temp:'Isı',ram:'RAM',services:'Servisler',actions:'İşlemler',
+  restartBrowser:'TV tarayıcısını yeniden başlat',restartCtl:'Controller\'ı yeniden başlat',restartTxt:'Controller yeniden başlarken oynayan yayın birkaç saniye kesilir.',logs:'Kayıtlar',show:'Göster',
+  confirmRestart:'Controller yeniden başlatılsın mı? Oynayan yayın birkaç saniye kesilir.',confirmLogout:'Kick oturumu Pi\'den silinsin mi?',
+  svc:{controller:'Controller',power:'TV güç izleyici',remote:'Kumanda dinleyici',browser:'TV tarayıcısı'},
+  setupT:'Şifre belirle',setupP:'İlk kurulum: panel için bir şifre seç (en az 8 karakter).',setupB:'Kaydet ve devam et',pw2:'Şifreyi tekrar yaz',mismatch:'Şifreler aynı değil',
+  loginT:'Giriş',loginP:'Panel şifresini gir.',loginB:'Giriş yap',wrong:'Şifre yanlış',wait:'Çok fazla deneme. Bir dakika bekle.',
+  offline:'Controller\'a ulaşılamıyor',done:'Tamam'}
+};
+const SECTIONS=['remote','channels','kick','display','ha','printer','security','system'];
+const ICONS={back:'M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3',up:'m6 15 6-6 6 6',down:'m6 9 6 6 6-6',left:'m15 6-6 6 6 6',right:'m9 6 6 6-6 6',
+ home:'M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z',pip:'M3 5h18v14H3zM12 12h7v5h-7z',power:'M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0'};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>n>=1000?(n/1000).toFixed(1).replace('.0','')+(L==='tr'?'B':'K'):String(n??'');
+let L=localStorage.getItem('tvk-lang')||(navigator.language||'en').slice(0,2), D=null, timer=null;
+if(!I[L])L='en';
+const t=(k,v={})=>String((I[L][k]??I.en[k]??k)).replace(/\{(\w+)\}/g,(_,x)=>v[x]??'');
+
+async function api(path,body,method){
+ const r=await fetch(path,{method:method||(body!==undefined?'POST':'GET'),credentials:'same-origin',
+  headers:{'X-TVK':'1',...(body!==undefined?{'Content-Type':'application/json'}:{})},body:body!==undefined?JSON.stringify(body):undefined});
+ if(r.status===401){showAuth(true);throw new Error('auth');}
+ let j={};try{j=await r.json();}catch(e){}
+ j._status=r.status;return j;
+}
+function toast(msg){const e=$('toast');e.textContent=msg;e.classList.remove('hide');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.add('hide'),2200);}
+function say(id,ok,msg){const e=$(id);if(!e)return;e.className='msg '+(ok?'ok':'err');e.textContent=msg;if(ok)setTimeout(()=>{if(e.textContent===msg)e.textContent='';},3000);}
+
+/* ---------- i18n ---------- */
+function applyLang(){
+ document.documentElement.lang=L;
+ document.querySelectorAll('[data-i18n]').forEach(e=>e.textContent=t(e.dataset.i18n));
+ document.querySelectorAll('[data-i18n-ph]').forEach(e=>e.placeholder=t(e.dataset.i18nPh));
+ document.querySelectorAll('[data-i18n-title]').forEach(e=>e.setAttribute('aria-label',t(e.dataset.i18nTitle)));
+ document.querySelectorAll('.lng button').forEach(b=>b.classList.toggle('on',b.dataset.lang===L));
+ $('nav').innerHTML=SECTIONS.map(s=>`<a href="#${s}" data-s="${s}">${esc(t(s))}</a>`).join('');
+ route();if(D)render();
+}
+document.querySelectorAll('[data-ic]').forEach(e=>{const s=e.dataset.s||20;e.outerHTML=`<svg width=${s} height=${s} viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round aria-hidden=true><path d="${ICONS[e.dataset.ic]}"/></svg>`;});
+
+/* ---------- routing ---------- */
+function route(){
+ const s=SECTIONS.includes(location.hash.slice(1))?location.hash.slice(1):'remote';
+ SECTIONS.forEach(x=>$('s-'+x).classList.toggle('on',x===s));
+ document.querySelectorAll('nav a').forEach(a=>{a.classList.toggle('on',a.dataset.s===s);if(a.dataset.s===s)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
+ const on=document.querySelector('nav a.on');if(on)on.scrollIntoView({inline:'nearest',block:'nearest'});
+ if(s==='kick')kickPoll();
+}
+addEventListener('hashchange',route);
+
+/* ---------- auth ---------- */
+async function boot(){
+ let st;try{st=await (await fetch('/api/auth/state',{credentials:'same-origin'})).json();}catch(e){return showOffline();}
+ if(!localStorage.getItem('tvk-lang')&&st.lang){L=st.lang;}
+ if(!st.has_password)return showAuth(false,true);
+ if(!st.authed)return showAuth(true);
+ $('auth').classList.add('hide');$('app').classList.remove('hide');applyLang();load();
+ clearInterval(timer);timer=setInterval(()=>{if(!document.hidden)load();},5000);
+}
+let setupMode=false;
+function showAuth(login,setup){
+ setupMode=!!setup;clearInterval(timer);
+ $('app').classList.add('hide');$('auth').classList.remove('hide');
+ $('authTitle').textContent=t(setup?'setupT':'loginT');$('authText').textContent=t(setup?'setupP':'loginP');
+ $('authBtn').textContent=t(setup?'setupB':'loginB');$('pw2').classList.toggle('hide',!setup);$('pw2').required=!!setup;
+ $('pw').autocomplete=setup?'new-password':'current-password';$('pw2').placeholder=t('pw2');$('authMsg').textContent='';$('pw').focus();
+}
+function showOffline(){$('auth').classList.remove('hide');$('authTitle').textContent='TV Kiosk';$('authText').textContent=t('offline');$('authForm').classList.add('hide');}
+$('authForm').onsubmit=async e=>{
+ e.preventDefault();
+ if(setupMode&&$('pw').value!==$('pw2').value){$('authMsg').textContent=t('mismatch');return;}
+ const r=await fetch(setupMode?'/api/auth/setup':'/api/auth/login',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('pw').value})});
+ if(r.ok){$('pw').value=$('pw2').value='';return boot();}
+ $('authMsg').textContent=t(r.status===429?'wait':r.status===400?'pwShort':'wrong');
+};
+
+/* ---------- data ---------- */
+async function load(){
+ try{D=await api('/api/panel');}catch(e){if(e.message!=='auth')$('statusLine').textContent=t('offline');return;}
+ if(D.settings&&D.settings.lang&&!localStorage.getItem('tvk-lang')&&D.settings.lang!==L){L=D.settings.lang;applyLang();}
+ render();
+}
+function chRow(c,cur){
+ return `<button class="it${c.channel===cur?' cur':''}" data-open="${esc(c.channel)}"><img src="${esc(c.avatar||'')}" alt="" loading=lazy>
+  <b>${esc(c.name||c.channel)}<small>${esc(c.category||'')}${c.title?' · '+esc(c.title):''}</small></b><span class="v mono">${fmt(c.viewers)}</span></button>`;
+}
+function render(){
+ const d=D,tv=d.tv||{},now=d.now||{},cur=now.channel,it=now.item;
+ $('statusLine').textContent=[tv.on?t('tvOn'):t('tvOff'),tv.resolution,tv.output].filter(Boolean).join(' · ');
+ $('now').innerHTML=cur?`<div class=im style="background-image:url('${esc(it&&it.thumb||'')}')"></div><div><span class=live>● ${L==='tr'?'CANLI':'LIVE'}</span><b>${esc(it?it.name:cur)}</b><span>${esc(it?it.category:'')}${it?' · '+fmt(it.viewers)+' '+t('viewers'):''}</span></div>`
+  :`<div><b>${t(now.label==='home'||!now.label?'homeScreen':'nothing')}</b><span>${esc(now.label&&now.label!=='home'?now.label:'')}</span></div>`;
+ $('powerLbl').textContent=t(tv.on?'turnOff':'turnOn');
+ const v=tv.volume;$('volBar').style.width=(v?Math.min(100,v.level):0)+'%';$('volTxt').textContent=v?(v.muted?'×':v.level+'%'):'–';
+ const live=d.live||[],noKick=!d.kick.logged_in;
+ $('liveN').textContent=live.length;
+ const ll=live.length?live.map(c=>chRow(c,cur)).join(''):`<div class=empty>${t(noKick?'noKick':'noLive')}</div>`;
+ $('liveList').innerHTML=ll;$('liveList2').innerHTML=ll;
+ const favs=d.settings.favorites||[],liveSet=Object.fromEntries(live.map(c=>[c.channel,c]));
+ $('favList').innerHTML=favs.length?favs.map(f=>liveSet[f]?chRow(liveSet[f],cur):`<button class=it data-open="${esc(f)}"><img alt=""><b>${esc(f)}<small>offline</small></b></button>`).join(''):`<div class=empty>${t('noFavs')}</div>`;
+ if(document.activeElement!==$('favIn'))$('favIn').value=favs.join(', ');
+ // kick
+ $('kickTag').className='tag'+(d.kick.logged_in?'':' no');$('kickTag').textContent=d.kick.logged_in?t('connected'):t('notConnected');
+ $('kickIn').classList.toggle('hide',!d.kick.logged_in);$('kickOutBox').classList.toggle('hide',d.kick.logged_in&&d.kick.login.state!=='running');
+ // settings forms (don't clobber what the user is editing)
+ document.querySelectorAll('[data-f]').forEach(e=>{
+  if(e===document.activeElement||e.dataset.dirty)return;const k=e.dataset.f,val=d.settings[k];
+  if(e.type==='checkbox')e.checked=!!val;else if(k==='ha_token'){e.value='';e.placeholder=d.settings.ha_token_set?t('tokenSet'):'';}
+  else e.value=Array.isArray(val)?val.join(', '):(val??'');});
+ if(!$('ents').dataset.dirty)renderEnts(d.settings.ha_entities||[]);
+ // security
+ const k=d.security.api_key;$('keyInfo').textContent=k.set?'tvk_••••••••'+k.last4:t('noKey');
+ $('pwChanged').textContent=d.security.password_changed?t('changed',{d:new Date(d.security.password_changed*1000).toLocaleDateString(L)}):'';
+ $('sessList').innerHTML=d.security.sessions.map(s=>`<div class=it style="cursor:default"><b>${esc(ua(s.ua))}<small>${s.current?t('thisDevice'):t('lastSeen')+' '+new Date(s.seen*1000).toLocaleString(L)}</small></b>${s.current?'':`<button class=bt data-rev="${esc(s.id)}">${t('signOut')}</button>`}</div>`).join('');
+ // system
+ const sy=d.sys||{};$('stats').innerHTML=`<div>${t('cpu')}<b>${sy.cpu??'–'}%</b></div><div>${t('temp')}<b>${sy.temp??'–'}°C</b></div><div>${t('ram')}<b>${sy.mem??'–'}%</b></div>`;
+ $('svc').innerHTML=Object.entries(d.services).map(([k,v])=>`<div class=it style="cursor:default;min-height:48px"><b>${esc(I[L].svc[k]||k)}</b><span class="tag${v==='active'?'':' no'}">${esc(v)}</span></div>`).join('');
+ if(!$('logSel').options.length)$('logSel').innerHTML=d.logs.map(n=>`<option>${esc(n)}</option>`).join('');
+}
+function ua(s){s=s||'';const b=/Edg\//.test(s)?'Edge':/Firefox\//.test(s)?'Firefox':/Chrome\//.test(s)?'Chrome':/Safari\//.test(s)?'Safari':'Browser';
+ const o=/iPhone/.test(s)?'iPhone':/iPad/.test(s)?'iPad':/Android/.test(s)?'Android':/Mac OS X/.test(s)?'Mac':/Windows/.test(s)?'Windows':/Linux/.test(s)?'Linux':'';return o?o+' · '+b:b;}
+
+/* ---------- remote ---------- */
+document.querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>{api('/remote_key',{key:b.dataset.key});if(navigator.vibrate)navigator.vibrate(8);});
+document.querySelector('[data-act=home]').onclick=()=>api('/go_home',{}).then(load);
+document.querySelector('[data-act=pip]').onclick=()=>api('/pip_toggle',{}).then(load);
+document.querySelector('[data-act=power]').onclick=()=>api('/api/tv',{action:D&&D.tv.on?'off':'on'}).then(r=>{toast(t('done'));setTimeout(load,3000);});
+document.querySelectorAll('[data-tv]').forEach(b=>b.onclick=()=>api('/api/tv',{action:b.dataset.tv}).then(r=>{if(D&&r.volume){D.tv.volume=r.volume;render();}}));
+document.addEventListener('click',e=>{const o=e.target.closest('[data-open]');if(o){api('/open_kick',{channel:o.dataset.open}).then(()=>{toast('▶ '+o.dataset.open);setTimeout(load,1500);});}});
+$('openForm').onsubmit=e=>{e.preventDefault();const v=$('openIn').value.trim();if(!v)return;
+ const isUrl=/[./:]/.test(v);api(isUrl?'/open_url':'/open_kick',isUrl?{url:v}:{channel:v}).then(()=>{toast('▶ '+v);$('openIn').value='';setTimeout(load,1500);});};
+
+/* ---------- settings ---------- */
+document.querySelectorAll('[data-f]').forEach(e=>e.addEventListener('input',()=>e.dataset.dirty=1));
+const GROUPS={display:['lang','home_url','night_enabled','night_start','night_end','auto_slide_idle','auto_slide_step','notify_live'],
+ ha:['ha_url','ha_token','ha_notify','ha_entities'],printer:['printer_host','pip_enabled'],favorites:['favorites']};
+async function save(group){
+ const body={};
+ for(const k of GROUPS[group]){
+  if(k==='ha_entities'){body[k]=readEnts();continue;}
+  if(k==='favorites'){body[k]=$('favIn').value;continue;}
+  const e=document.querySelector(`[data-f="${k}"]`);
+  body[k]=e.type==='checkbox'?e.checked:e.type==='number'?Number(e.value):e.value;
+ }
+ const r=await api('/api/settings',body);
+ document.querySelectorAll('[data-f]').forEach(e=>e.removeAttribute('aria-invalid'));
+ if(r.ok){GROUPS[group].forEach(k=>{const e=document.querySelector(`[data-f="${k}"]`);if(e)delete e.dataset.dirty;});delete $('ents').dataset.dirty;
+  D.settings=r.settings;if(body.lang&&body.lang!==L){L=body.lang;localStorage.setItem('tvk-lang',L);applyLang();}say('m-'+group,true,t('saved'));render();}
+ else{(r.fields||[]).forEach(k=>{const e=document.querySelector(`[data-f="${k}"]`);if(e)e.setAttribute('aria-invalid','true');});say('m-'+group,false,t('invalid')+(r.fields?': '+r.fields.join(', '):''));}
+}
+document.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>save(b.dataset.save));
+function renderEnts(list){$('ents').innerHTML=list.map(e=>`<div class=ent><input type=text aria-label="entity_id" value="${esc(e.entity_id)}" placeholder="sensor.pm25"><input type=text aria-label="label" value="${esc(e.label)}"><input type=text aria-label="type" value="${esc(e.type)}" placeholder="pm25"><button class=bt aria-label="${t('remove')}" data-entdel>×</button></div>`).join('');}
+function readEnts(){return [...$('ents').querySelectorAll('.ent')].map(r=>{const i=r.querySelectorAll('input');return{entity_id:i[0].value.trim(),label:i[1].value.trim(),type:i[2].value.trim()};}).filter(e=>e.entity_id);}
+$('entAdd').onclick=()=>{const l=readEnts();l.push({entity_id:'',label:'',type:''});renderEnts(l);$('ents').dataset.dirty=1;};
+$('ents').addEventListener('click',e=>{if(e.target.dataset.entdel!==undefined){e.target.parentElement.remove();$('ents').dataset.dirty=1;}});
+$('ents').addEventListener('input',()=>$('ents').dataset.dirty=1);
+$('haTest').onclick=async()=>{const r=await api('/api/ha_test',{});say('m-ha',r.ok,r.ok?t('haSent',{n:r.sent}):t('haNone'));};
+document.querySelectorAll('.lng button').forEach(b=>b.onclick=async()=>{L=b.dataset.lang;localStorage.setItem('tvk-lang',L);applyLang();
+ const r=await api('/api/settings',{lang:L});if(r.ok){D.settings=r.settings;render();}});
+
+/* ---------- kick sign-in ---------- */
+let kTimer=null,kState='idle';
+async function kickPoll(){
+ clearTimeout(kTimer);
+ if(!$('s-kick').classList.contains('on'))return;
+ let s;try{s=await api('/api/kick/state');}catch(e){return;}
+ kState=s.state;
+ const running=s.state==='running'||s.state==='starting';
+ $('kickIdle').classList.toggle('hide',running);$('kickLive').classList.toggle('hide',!running);
+ const steps=$('kickSteps').children;[...steps].forEach((li,i)=>{li.className=s.state==='done'||s.logged_in?'done':running?(i===0?'done':i===1?'on':''):(i===0?'on':'');});
+ $('kickErr').textContent=s.state==='error'?t('kickFail')+(s.error||''):'';
+ if(s.state==='done'){toast(t('kickDone'));load();}
+ if(s.state==='running'){const f=$('frame');if(!f._busy){f._busy=1;f.onload=f.onerror=()=>{f._busy=0;$('viewLd').classList.add('hide');};f.src='/api/kick/frame?n='+Date.now();}}
+ if(running)kTimer=setTimeout(kickPoll,800);
+}
+$('kickStart').onclick=async()=>{$('viewLd').classList.remove('hide');await api('/api/kick/start',{});kickPoll();};
+$('kickCancel').onclick=async()=>{await api('/api/kick/stop',{});kickPoll();};
+$('frame').addEventListener('click',e=>{const r=e.currentTarget.getBoundingClientRect();
+ api('/api/kick/input',{type:'tap',x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height}).then(()=>setTimeout(kickPoll,300));});
+$('typeForm').onsubmit=e=>{e.preventDefault();const v=$('typeIn').value;if(!v)return;api('/api/kick/input',{type:'text',text:v}).then(()=>{$('typeIn').value='';kickPoll();});};
+document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>api('/api/kick/input',{type:'key',key:b.dataset.k}).then(kickPoll));
+document.querySelectorAll('[data-scroll]').forEach(b=>b.onclick=()=>api('/api/kick/input',{type:'scroll',x:.5,y:.5,dy:+b.dataset.scroll}).then(kickPoll));
+$('kickOut').onclick=async()=>{if(!confirm(t('confirmLogout')))return;await api('/api/kick/logout',{});load();};
+$('ckSave').onclick=async()=>{const r=await api('/api/kick/cookies',{session_token:$('ck1').value,kick_session:$('ck2').value,xsrf:$('ck3').value});
+ say('m-ck',r.ok,r.ok?t('saved'):t('invalid'));if(r.ok){$('ck1').value=$('ck2').value=$('ck3').value='';load();}};
+
+/* ---------- security ---------- */
+$('pwForm').onsubmit=async e=>{e.preventDefault();const r=await api('/api/password',{current:$('pwCur').value,new:$('pwNew').value});
+ say('m-pw',r.ok,r.ok?t('pwDone'):t(r._status===400?'pwShort':'pwWrong'));if(r.ok){$('pwCur').value=$('pwNew').value='';load();}};
+$('keyNew').onclick=async()=>{const r=await api('/api/api_key',{});if(r.ok){$('keyVal').textContent=r.key;$('keyBox').classList.remove('hide');load();}};
+$('keyCopy').onclick=()=>{const v=$('keyVal').textContent;(navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(()=>toast(t('keyCopy')),()=>{const r=document.createRange();r.selectNodeContents($('keyVal'));getSelection().removeAllRanges();getSelection().addRange(r);});};
+$('sessList').addEventListener('click',async e=>{const id=e.target.dataset.rev;if(id){await api('/api/sessions/revoke',{id});load();}});
+$('sessAll').onclick=async()=>{await api('/api/sessions/revoke',{all:true});load();};
+$('logout').onclick=async()=>{await api('/api/auth/logout',{});location.reload();};
+
+/* ---------- system ---------- */
+document.querySelectorAll('[data-sys]').forEach(b=>b.onclick=async()=>{
+ if(b.dataset.sys==='restart_controller'&&!confirm(t('confirmRestart')))return;
+ await api('/api/system',{action:b.dataset.sys});toast(t('done'));});
+$('logLoad').onclick=async()=>{const r=await api('/api/logs?name='+encodeURIComponent($('logSel').value));const o=$('logOut');o.classList.remove('hide');o.textContent=(r.lines||[]).join('\n')||'—';o.scrollTop=o.scrollHeight;};
+
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&D)load();});
+if('serviceWorker' in navigator&&isSecureContext)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+boot();
+</script></body></html>
