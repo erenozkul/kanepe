@@ -1,5 +1,5 @@
 [Unit]
-Description=TV Kiosk Remote (HDMI-CEC key input)
+Description=Kanepe Remote (HDMI-CEC key input)
 After=tv-kiosk-controller.service
 
 [Service]

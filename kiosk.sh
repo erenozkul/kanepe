@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# TV Kiosk — display rendering layer.
+# Kanepe — display rendering layer.
 # Launches Chromium fullscreen in kiosk mode and keeps it alive (restart loop).
 # Started from labwc autostart (runs inside the Wayland session).
 set -u

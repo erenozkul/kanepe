@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TV Kiosk Controller — remote control layer.
+"""Kanepe controller — remote control layer.
 
 Exposes a small HTTP API (and a web UI) that drives a fullscreen Chromium
 running in kiosk mode via the Chrome DevTools Protocol (CDP). Switching
@@ -101,7 +101,7 @@ STRINGS = {
         "viewers": "{n} viewers", "list_empty": "Nobody you follow is live right now",
         "list_head": "LIVE NOW · {n}", "watching": "WATCHING",
         "list_hint": "▲ ▼ select     OK switch     BACK close", "went_live": "{name} is live",
-        "ha_test": "Test notification from TV Kiosk.",
+        "ha_test": "Test notification from Kanepe.",
         "alert_temp": "The Pi is running hot: {t}°C. Check its ventilation.",
         "alert_drops": "The stream stopped by itself {n} times in 15 minutes "
                        "(internet or Kick problem?).",
@@ -112,7 +112,7 @@ STRINGS = {
         "viewers": "{n} izleyici", "list_empty": "Takip ettiğin kimse şu an yayında değil",
         "list_head": "CANLI YAYINLAR · {n}", "watching": "İZLENİYOR",
         "list_hint": "▲ ▼ seç     OK geç     GERİ kapat", "went_live": "{name} yayına başladı",
-        "ha_test": "TV Kiosk'tan test bildirimi.",
+        "ha_test": "Kanepe'den test bildirimi.",
         "alert_temp": "Pi çok ısındı: {t}°C. Havalandırmayı kontrol et.",
         "alert_drops": "Yayın son 15 dakikada {n} kez kendiliğinden kapandı "
                        "(internet ya da Kick sorunu olabilir).",
@@ -1914,7 +1914,7 @@ def ha_notify(key, message):
                 else f"notify/{target}")
         req = urllib.request.Request(
             f"{base}/api/services/{path}",
-            data=json.dumps({"title": "TV Kiosk", "message": message}).encode(),
+            data=json.dumps({"title": "Kanepe", "message": message}).encode(),
             headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
             method="POST")
         try:
@@ -1968,7 +1968,7 @@ def main():
     if CFG.get("kick_use_mpv"):
         threading.Thread(target=_restore_mpv_if_needed, daemon=True).start()
     srv = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
-    print(f"TV Kiosk controller on :{PORT} (cdp :{CDP_PORT})", flush=True)
+    print(f"Kanepe controller on :{PORT} (cdp :{CDP_PORT})", flush=True)
     srv.serve_forever()
 
 

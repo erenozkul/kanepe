@@ -1,5 +1,5 @@
 [Unit]
-Description=TV Kiosk Controller API
+Description=Kanepe Controller API
 After=network-online.target
 Wants=network-online.target
 

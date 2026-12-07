@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# TV Kiosk installer for Raspberry Pi OS (Bookworm or newer, labwc desktop).
+# Kanepe installer for Raspberry Pi OS (Bookworm or newer, labwc desktop).
 # Run as the desktop user (not root) from the cloned folder:  ./install.sh
 # It asks for sudo once to install packages and the remote-control service.
 set -euo pipefail

@@ -1,6 +1,6 @@
 {
-  "name": "TV Kiosk",
-  "short_name": "TV Kiosk",
+  "name": "Kanepe",
+  "short_name": "Kanepe",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

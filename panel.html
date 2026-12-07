@@ -1,14 +1,14 @@
 <!doctype html><html lang=en><head><meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="google" content="notranslate">
-<title>TV Kiosk</title>
+<title>Kanepe</title>
 <link rel=manifest href="/static/manifest.webmanifest">
 <link rel=icon href="/static/icon-192.png">
 <link rel=apple-touch-icon href="/static/apple-touch-icon.png">
 <meta name=apple-mobile-web-app-capable content=yes>
 <meta name=mobile-web-app-capable content=yes>
 <meta name=apple-mobile-web-app-status-bar-style content=default>
-<meta name=apple-mobile-web-app-title content="TV Kiosk">
+<meta name=apple-mobile-web-app-title content="Kanepe">
 <meta name=theme-color content="#FAFAF9" media="(prefers-color-scheme: light)">
 <meta name=theme-color content="#0C0C0D" media="(prefers-color-scheme: dark)">
 <style>
@@ -38,6 +38,7 @@ nav a.on{color:var(--fg);font-weight:700;border-color:var(--fg)}
 main{max-width:1100px;margin:0 auto;padding:20px 20px calc(env(safe-area-inset-bottom) + 40px)}
 section{display:none}section.on{display:block}
 .cols{display:grid;gap:28px}
+.cols>*{min-width:0} /* grid items default to min-width:auto: a long title would widen the page */
 @media (min-width:900px){.cols{grid-template-columns:260px 1fr;gap:48px}main{padding-top:30px}}
 aside h2{font-size:26px;margin:0 0 6px;letter-spacing:-.5px}aside p{color:var(--mut);font-size:14px;margin:0}
 h3{font-size:12px;letter-spacing:1.5px;color:var(--mut);margin:26px 0 6px;font-weight:700;text-transform:uppercase}
@@ -65,7 +66,8 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 /* remote */
 .now{display:flex;gap:12px;align-items:center;padding-bottom:16px;border-bottom:1px solid var(--line)}
 .now .im{width:112px;height:63px;background:var(--line) center/cover;flex:none}
-.now b{display:block;font-size:17px}.now span{font-size:13px;color:var(--mut)}
+.now>div:last-child{min-width:0}.now b,.now span:not(.live){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.now b{font-size:17px}.now span{font-size:13px;color:var(--mut)}
 .live{color:var(--live);font-weight:700;font-size:11px;letter-spacing:1px}
 .rem{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);margin-top:16px;max-width:420px}
 .rem button{background:var(--bg);height:68px;border:0;display:flex;align-items:center;justify-content:center;gap:6px;font-size:14px;font-weight:700;cursor:pointer;touch-action:manipulation}
@@ -74,7 +76,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .vol{display:flex;align-items:center;gap:8px;margin-top:12px;max-width:420px}.vol .bar{flex:1;height:6px;background:var(--line)}.vol .bar i{display:block;height:100%;background:var(--fg)}
 .it{display:flex;align-items:center;gap:12px;min-height:60px;border-bottom:1px solid var(--line);padding:6px 0;cursor:pointer;background:none;border-left:0;border-right:0;border-top:0;width:100%;text-align:left}
 .it img{width:38px;height:38px;border-radius:50%;object-fit:cover;flex:none;background:var(--line)}
-.it b{flex:1;min-width:0;font-size:15px}.it small{display:block;font-weight:400;color:var(--mut);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it b{flex:1;min-width:0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.it small{display:block;font-weight:400;color:var(--mut);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .it .v{font-size:13px;flex:none}.it.cur b:after{content:" ●";color:var(--live)}
 .empty{color:var(--mut);padding:14px 0}
 /* kick sign-in */
@@ -110,7 +112,7 @@ pre.log{background:var(--card);border:1px solid var(--line);padding:10px;font-si
 </div>
 
 <div id=app class=hide>
-<header><div class=top><div><h1>TV Kiosk</h1><div class=sub id=statusLine>…</div></div>
+<header><div class=top><div><h1>Kanepe</h1><div class=sub id=statusLine>…</div></div>
  <div class=lng role=group aria-label="Language"><button data-lang=tr>TR</button><button data-lang=en>EN</button></div></div>
  <nav id=nav></nav></header>
 <main>
@@ -355,7 +357,7 @@ function showAuth(login,setup){
  $('authBtn').textContent=t(setup?'setupB':'loginB');$('pw2').classList.toggle('hide',!setup);$('pw2').required=!!setup;
  $('pw').autocomplete=setup?'new-password':'current-password';$('pw2').placeholder=t('pw2');$('authMsg').textContent='';$('pw').focus();
 }
-function showOffline(){$('auth').classList.remove('hide');$('authTitle').textContent='TV Kiosk';$('authText').textContent=t('offline');$('authForm').classList.add('hide');}
+function showOffline(){$('auth').classList.remove('hide');$('authTitle').textContent='Kanepe';$('authText').textContent=t('offline');$('authForm').classList.add('hide');}
 $('authForm').onsubmit=async e=>{
  e.preventDefault();
  if(setupMode&&$('pw').value!==$('pw2').value){$('authMsg').textContent=t('mismatch');return;}

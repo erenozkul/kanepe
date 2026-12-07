@@ -1,36 +1,36 @@
-# TV Kiosk: Home Assistant snippet. Merge into your configuration.yaml.
+# Kanepe: Home Assistant snippet. Merge into your configuration.yaml.
 #
-# 1. Replace tvkiosk.local with your Pi's hostname or IP.
+# 1. Replace kanepe.local with your Pi's hostname or IP.
 # 2. In the panel (Security → API key) create a key, then add to secrets.yaml:
-#      tv_kiosk_auth: "Bearer tvk_..."
+#      kanepe_auth: "Bearer tvk_..."
 #    (Until a panel password is set the API is open and the header is ignored.)
 
 rest_command:
   tv_open_url:
-    url: "http://tvkiosk.local:8080/open_url"
+    url: "http://kanepe.local:8080/open_url"
     method: POST
     headers: &tv_auth
-      Authorization: !secret tv_kiosk_auth
+      Authorization: !secret kanepe_auth
     content_type: "application/json"
     payload: '{"url": "{{ url }}"}'
   tv_open_kick:
-    url: "http://tvkiosk.local:8080/open_kick"
+    url: "http://kanepe.local:8080/open_kick"
     method: POST
     headers: *tv_auth
     content_type: "application/json"
     payload: '{"channel": "{{ channel }}"}'
   tv_go_home:
-    url: "http://tvkiosk.local:8080/go_home"
+    url: "http://kanepe.local:8080/go_home"
     method: POST
     headers: *tv_auth
   tv_remote_key:
-    url: "http://tvkiosk.local:8080/remote_key"
+    url: "http://kanepe.local:8080/remote_key"
     method: POST
     headers: *tv_auth
     content_type: "application/json"
     payload: '{"key": "{{ key }}"}'
   tv_open_live:
-    url: "http://tvkiosk.local:8080/open_live"
+    url: "http://kanepe.local:8080/open_live"
     method: POST
     headers: *tv_auth
     content_type: "application/json"
@@ -38,9 +38,9 @@ rest_command:
 
 sensor:
   - platform: rest
-    name: TV Kiosk
+    name: Kanepe
     unique_id: tv_kiosk_status
-    resource: "http://tvkiosk.local:8080/status"
+    resource: "http://kanepe.local:8080/status"
     method: GET
     headers: *tv_auth
     value_template: "{{ value_json.current.label | default('unknown') }}"
@@ -65,52 +65,52 @@ sensor:
 
 template:
   - sensor:
-      - name: "TV Kiosk CPU"
+      - name: "Kanepe CPU"
         unique_id: tv_kiosk_cpu
-        state: "{{ state_attr('sensor.tv_kiosk', 'cpu') }}"
+        state: "{{ state_attr('sensor.kanepe', 'cpu') }}"
         unit_of_measurement: "%"
         state_class: measurement
         icon: mdi:cpu-64-bit
-        availability: "{{ state_attr('sensor.tv_kiosk', 'cpu') is not none }}"
-      - name: "TV Kiosk Temperature"
+        availability: "{{ state_attr('sensor.kanepe', 'cpu') is not none }}"
+      - name: "Kanepe Temperature"
         unique_id: tv_kiosk_temp
-        state: "{{ state_attr('sensor.tv_kiosk', 'temp') }}"
+        state: "{{ state_attr('sensor.kanepe', 'temp') }}"
         unit_of_measurement: "°C"
         device_class: temperature
         state_class: measurement
-        availability: "{{ state_attr('sensor.tv_kiosk', 'temp') is not none }}"
-      - name: "TV Kiosk RAM"
+        availability: "{{ state_attr('sensor.kanepe', 'temp') is not none }}"
+      - name: "Kanepe RAM"
         unique_id: tv_kiosk_mem
-        state: "{{ state_attr('sensor.tv_kiosk', 'mem') }}"
+        state: "{{ state_attr('sensor.kanepe', 'mem') }}"
         unit_of_measurement: "%"
         state_class: measurement
         icon: mdi:memory
-        availability: "{{ state_attr('sensor.tv_kiosk', 'mem') is not none }}"
-      - name: "TV Kiosk Live Count"
+        availability: "{{ state_attr('sensor.kanepe', 'mem') is not none }}"
+      - name: "Kanepe Live Count"
         unique_id: tv_kiosk_live_count
-        state: "{{ state_attr('sensor.tv_kiosk', 'live_count') | default(0) }}"
+        state: "{{ state_attr('sensor.kanepe', 'live_count') | default(0) }}"
         icon: mdi:access-point
   - binary_sensor:
-      - name: "TV Kiosk Playing"
+      - name: "Kanepe Playing"
         unique_id: tv_kiosk_playing
-        state: "{{ state_attr('sensor.tv_kiosk', 'mpv_active') | bool(false) }}"
+        state: "{{ state_attr('sensor.kanepe', 'mpv_active') | bool(false) }}"
         device_class: running
         icon: mdi:play-network
-      - name: "TV Kiosk Browser"
+      - name: "Kanepe Browser"
         unique_id: tv_kiosk_browser
-        state: "{{ state_attr('sensor.tv_kiosk', 'browser_up') | bool(false) }}"
+        state: "{{ state_attr('sensor.kanepe', 'browser_up') | bool(false) }}"
         device_class: connectivity
-      - name: "TV Kiosk PiP"
+      - name: "Kanepe PiP"
         unique_id: tv_kiosk_pip
-        state: "{{ state_attr('sensor.tv_kiosk', 'pip_active') | bool(false) }}"
+        state: "{{ state_attr('sensor.kanepe', 'pip_active') | bool(false) }}"
         icon: mdi:picture-in-picture-top-right
-      - name: "TV Kiosk Printer"
+      - name: "Kanepe Printer"
         unique_id: tv_kiosk_printer
-        state: "{{ state_attr('sensor.tv_kiosk', 'printer_printing') | bool(false) }}"
+        state: "{{ state_attr('sensor.kanepe', 'printer_printing') | bool(false) }}"
         device_class: running
         icon: mdi:printer-3d
 
 input_text:
   tv_kiosk_input:
-    name: "TV URL / Kick channel"
+    name: "Kanepe URL / Kick channel"
     max: 255

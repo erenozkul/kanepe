@@ -1,5 +1,5 @@
 [Unit]
-Description=TV Kiosk Power Monitor (HDMI-CEC)
+Description=Kanepe Power Monitor (HDMI-CEC)
 After=tv-kiosk-controller.service
 
 [Service]

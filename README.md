@@ -1,4 +1,6 @@
-# TV Kiosk
+# Kanepe
+
+*A couch-first stream kiosk for Raspberry Pi.*
 
 Turn a Raspberry Pi behind your TV into a living-room screen for **Kick** live streams
 and your home dashboard, driven by the **TV's own remote** (HDMI-CEC) and a phone-friendly
@@ -23,8 +25,8 @@ web panel.
 ## Install
 
 ```bash
-git clone https://github.com/<you>/tv-kiosk.git ~/tv-kiosk
-cd ~/tv-kiosk && ./install.sh
+git clone https://github.com/<you>/kanepe.git ~/kanepe
+cd ~/kanepe && ./install.sh
 ```
 
 The script installs the packages, a Python venv, the services and the labwc kiosk
@@ -80,14 +82,14 @@ Every endpoint accepts `GET` with query parameters or `POST` with JSON.
 | Health (no auth) | `/healthz` | |
 
 ```bash
-curl -H "Authorization: Bearer $TVK_KEY" "http://tvkiosk.local:8080/open_kick?channel=somechannel"
+curl -H "Authorization: Bearer $TVK_KEY" "http://kanepe.local:8080/open_kick?channel=somechannel"
 ```
 
 ### Home Assistant
 
 [`ha/configuration.yaml`](ha/configuration.yaml) has `rest_command`s, a status sensor and
 template sensors. Put the key in `secrets.yaml` as
-`tv_kiosk_auth: "Bearer tvk_…"`.
+`kanepe_auth: "Bearer tvk_…"`.
 
 ## How it works
 
@@ -116,10 +118,10 @@ The last shown channel/page is kept in `state.json` and restored after a crash o
 ```bash
 systemctl --user status tv-kiosk-controller      # controller
 journalctl --user -u tv-kiosk-controller -f
-tail -f ~/tv-kiosk/kiosk.log ~/tv-kiosk/mpv.log   # or System → Logs in the panel
+tail -f ~/kanepe/kiosk.log ~/kanepe/mpv.log   # or System → Logs in the panel
 ```
 
-Forgot the panel password? On the Pi: `rm ~/tv-kiosk/auth.json` and restart the
+Forgot the panel password? On the Pi: `rm ~/kanepe/auth.json` and restart the
 controller; the panel asks for a new one.
 
 ## License

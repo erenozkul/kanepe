@@ -1,4 +1,4 @@
-# TV Kiosk appliance session — replaces default desktop autostart.
+# Kanepe appliance session — replaces default desktop autostart.
 # Keep display management; drop panel/desktop for a clean kiosk.
 /usr/bin/kanshi &
 /home/pi/tv-kiosk/kiosk.sh &
