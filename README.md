@@ -7,6 +7,8 @@
 
 <p align="center"><em>A couch-first stream kiosk for Raspberry Pi.</em></p>
 
+<p align="center"><b>English</b> · <a href="README.tr.md">Türkçe</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ru.md">Русский</a></p>
+
 <p align="center">
   <a href="https://github.com/erenozkul/kanepe/releases/latest"><img src="https://badgen.net/github/tag/erenozkul/kanepe?label=release" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://badgen.net/github/license/erenozkul/kanepe" alt="License: MIT"></a>
