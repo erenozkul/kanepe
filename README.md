@@ -18,18 +18,20 @@ web panel.
 
 - **Home screen**: who you follow is live (big preview, card row, auto-slide), clock,
   weather, Home Assistant sensors, Pi health. A dim clock at night.
-- **Streams** play in `mpv` with hardware decoding. ◀ ▶ on the remote opens a
-  channel strip over the video, OK switches, BACK returns home. ▲ on the strip picks
-  the stream quality (also on the panel's remote tab); a now-playing card shows who
-  you're watching when a stream starts.
+- **Streams** play in `mpv` with hardware decoding and start in about 3 seconds;
+  a dropped stream reconnects by itself. ◀ ▶ on the remote opens a channel strip
+  over the video, OK switches, BACK returns home. ▲ on the strip picks the stream
+  quality (also on the panel's remote tab); a now-playing card shows who you're
+  watching when a stream starts.
 - **Notifications**: "X went live" on the TV; health alerts (Pi too hot, stream keeps
-  dropping, remote service down) to Home Assistant.
+  dropping, remote service down) to the Home Assistant notify targets you pick.
 - **Profiles**: everyone in the house gets their own Kick account, favourites, home
   screen settings and notifications. The TV asks "Who's watching?" when it turns on.
 - **Printer camera** picture-in-picture while a Klipper/Moonraker printer is printing,
   with progress, time left, layer and temperatures; shows how the print ended.
 - **Web panel** (installable as an app on your phone): remote, channels, Kick sign-in,
-  settings, Home Assistant, security, logs. English and Turkish.
+  settings, Home Assistant, security, logs. Favourites, home screen sensors and notify
+  targets are picked from lists, not typed. English and Turkish.
 
 ![TV home screen: who you follow is live, weather, sensors](docs/screenshots/tv-home.jpg)
 
@@ -48,7 +50,8 @@ The web panel, on a phone and on a computer:
 ## Requirements
 
 - Raspberry Pi 4/5 with Raspberry Pi OS (Bookworm or newer, desktop / labwc)
-- A TV with HDMI-CEC (for the remote; everything else works without it)
+- A TV with HDMI-CEC on any HDMI input (for the remote; everything else works
+  without it)
 - A Kick account (the followed-channels list needs your session)
 
 ## Install
@@ -107,6 +110,8 @@ Every endpoint accepts `GET` with query parameters or `POST` with JSON.
 | Home screen | `/go_home` | |
 | Remote key | `/remote_key` | `key`: up, down, left, right, ok, back, pip |
 | Toggle printer PiP | `/pip_toggle` | |
+| Stream quality (POST) | `/api/quality` | `quality`: auto, 1080p60, 720p60, 480p… |
+| Switch profile (POST) | `/api/profile/switch` | `id` |
 | Status | `/status` | |
 | Health (no auth) | `/healthz` | |
 
@@ -126,8 +131,9 @@ template sensors. Put the key in `secrets.yaml` as
 |-------|------|-----------|
 | Session | labwc (Wayland), autologin | Raspberry Pi OS |
 | Home screen | `kiosk.sh` → Chromium `--kiosk` on `/display`, restart loop | labwc autostart |
-| Streams | `play_kick.sh` → streamlink → mpv (V4L2 H.264) | controller |
+| Streams | controller resolves the HLS URL (warm streamlink session) → `play_kick.sh` → mpv (V4L2 H.264) | controller |
 | Channel strip | second Chromium window `/strip`, shown/hidden with `wlrctl` | controller |
+| Printer PiP | `ffplay` for the webcam + a Chromium info bar `/pip` | controller |
 | Controller | `controller.py`: HTTP API + panel on :8080, CDP to Chromium | `systemd --user` |
 | Remote | `remote_listener.py`: CEC keys → controller | system service |
 | TV power | `tv_power_monitor.sh`: CEC standby/on → stop/start browser | `systemd --user` |
@@ -148,6 +154,15 @@ The last shown channel/page is kept in `state.json` and restored after a crash o
 systemctl --user status tv-kiosk-controller      # controller
 journalctl --user -u tv-kiosk-controller -f
 tail -f ~/kanepe/kiosk.log ~/kanepe/mpv.log   # or System → Logs in the panel
+```
+
+Streams slow to start (5 s or more)? Often DNS: the Pi waits for IPv6 (AAAA)
+answers that never come. The controller service already sets
+`RES_OPTIONS=single-request`; to fix it for the whole Pi (NetworkManager):
+
+```bash
+sudo nmcli connection modify "Wired connection 1" ipv4.dns-options single-request
+sudo nmcli connection up "Wired connection 1"
 ```
 
 Forgot the panel password? On the Pi: `rm ~/kanepe/auth.json` and restart the
