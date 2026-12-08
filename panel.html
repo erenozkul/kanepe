@@ -95,6 +95,8 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 pre.log{background:var(--card);border:1px solid var(--line);padding:10px;font-size:12px;max-height:360px;overflow:auto;white-space:pre-wrap;word-break:break-all;margin:8px 0 0}
 .ent{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line)}
 .ent small{display:block;color:var(--mut);font-size:12px;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ent.fav{grid-template-columns:1fr auto;align-items:center}.ent.fav b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pick img{width:28px;height:28px;border-radius:50%;flex:none;align-self:center;background:var(--line)}
 .ent select{width:auto}.ent .bt{padding:0 14px}
 .ntf{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer;min-height:44px}
 .ntf input{width:20px;height:20px;flex:none;margin:0}.ntf b{min-width:0;font-size:14px}.ntf small{display:block;font-weight:400;color:var(--mut);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -156,8 +158,9 @@ pre.log{background:var(--card);border:1px solid var(--line);padding:10px;font-si
 <section id=s-channels><div class=cols>
  <aside><h2 data-i18n=channels></h2><p data-i18n=channelsTxt></p></aside>
  <div><h3 data-i18n=favs></h3><div id=favList></div>
-  <div class=fr><label for=favIn><b data-i18n=favEdit></b><span data-i18n=favEditTxt></span></label>
-   <div><div class=row><input id=favIn type=text autocapitalize=off autocorrect=off><button class=bt data-save=favorites data-i18n=save></button></div><div class=msg id=m-favorites></div></div></div>
+  <div class=fr><label><b data-i18n=favEdit></b><span data-i18n=favEditTxt></span></label>
+   <div><div id=favEd></div><button class=bt id=favAdd data-i18n=addChannel style="margin-top:8px"></button><div id=fpick class="pick hide"><input type=search id=fpickQ autocomplete=off autocapitalize=off data-i18n-ph=fpickPh aria-label="Search"><ul id=fpickL></ul></div>
+   <p class=row><button class="bt p" data-save=favorites data-i18n=save></button></p><div class=msg id=m-favorites></div></div></div>
   <h3><span data-i18n=liveNow></span></h3><div id=liveList2></div></div>
 </div></section>
 
@@ -254,7 +257,7 @@ const I = {
   back:'Back',home:'Home',mute:'Mute',open:'Open on TV',openPh:'Kick channel or web address',openBtn:'Open',liveNow:'Live now',nothing:'Nothing is playing',
   homeScreen:'Home screen',noLive:'Nobody you follow is live.',noKick:'Sign in with Kick to see who is live.',viewers:'viewers',
   tvOn:'On',tvOff:'Off',turnOff:'TV off',turnOn:'TV on',
-  channelsTxt:'Favourites are always one tap away, live or not.',favs:'Favourites',favEdit:'Edit favourites',favEditTxt:'Channel names, comma separated',noFavs:'No favourites yet.',
+  channelsTxt:'Favourites are always one tap away, live or not.',favs:'Favourites',favEdit:'Edit favourites',favEditTxt:'Pick from channels you follow on Kick, or type any channel name',addChannel:'+ Add channel',fpickPh:'Search or type a channel…',fpickAdd:'Add',fpickNoKick:'Sign in to Kick to list the channels you follow',fpickErr:'Could not reach Kick',liveTag:'live',noFavs:'No favourites yet.',
   kickTxt:'The followed-channels list needs your Kick session. Sign in on the Pi below; the session stays on the Pi.',
   kickSession:'Kick session',kickStored:'Stored on the Pi',connected:'● Connected',notConnected:'Not connected',signOut:'Sign out',
   step1:'A browser opens on the Pi',step2:'Sign in below (tap the person icon)',step3:'The session is saved automatically',
@@ -284,7 +287,7 @@ const I = {
   back:'Geri',home:'Ana',mute:'Sessiz',open:'TV\'de aç',openPh:'Kick kanalı veya web adresi',openBtn:'Aç',liveNow:'Canlı yayınlar',nothing:'Şu an bir şey oynamıyor',
   homeScreen:'Ana ekran',noLive:'Takip ettiğin kimse yayında değil.',noKick:'Kimin yayında olduğunu görmek için Kick ile giriş yap.',viewers:'izleyici',
   tvOn:'Açık',tvOff:'Kapalı',turnOff:'TV kapat',turnOn:'TV aç',
-  channelsTxt:'Favoriler, yayında olsun olmasın tek dokunuşla açılır.',favs:'Favoriler',favEdit:'Favorileri düzenle',favEditTxt:'Kanal adları, virgülle',noFavs:'Henüz favori yok.',
+  channelsTxt:'Favoriler, yayında olsun olmasın tek dokunuşla açılır.',favs:'Favoriler',favEdit:'Favorileri düzenle',favEditTxt:'Kick\'te takip ettiklerinden seç ya da herhangi bir kanal adı yaz',addChannel:'+ Kanal ekle',fpickPh:'Kanal ara ya da yaz…',fpickAdd:'Ekle',fpickNoKick:'Takip ettiğin kanalları görmek için Kick\'e giriş yap',fpickErr:'Kick\'e ulaşılamadı',liveTag:'yayında',noFavs:'Henüz favori yok.',
   kickTxt:'Takip ettiğin kanalların listesi Kick oturumuna ihtiyaç duyar. Aşağıda Pi üzerinde giriş yap; oturum Pi\'de kalır.',
   kickSession:'Kick oturumu',kickStored:'Pi\'de saklanır',connected:'● Bağlı',notConnected:'Bağlı değil',signOut:'Çıkış yap',
   step1:'Pi\'de bir tarayıcı açılır',step2:'Aşağıda giriş yap (kişi simgesine dokun)',step3:'Oturum otomatik kaydedilir',
@@ -402,7 +405,7 @@ function render(){
  $('liveList').innerHTML=ll;$('liveList2').innerHTML=ll;
  const favs=d.settings.favorites||[],liveSet=Object.fromEntries(live.map(c=>[c.channel,c]));
  $('favList').innerHTML=favs.length?favs.map(f=>liveSet[f]?chRow(liveSet[f],cur):`<button class=it data-open="${esc(f)}"><img alt=""><b>${esc(f)}<small>offline</small></b></button>`).join(''):`<div class=empty>${t('noFavs')}</div>`;
- if(document.activeElement!==$('favIn'))$('favIn').value=favs.join(', ');
+ if(!$('favEd').dataset.dirty)renderFavs(favs);
  // kick
  $('kickTag').className='tag'+(d.kick.logged_in?'':' no');$('kickTag').textContent=d.kick.logged_in?t('connected'):t('notConnected');
  $('kickIn').classList.toggle('hide',!d.kick.logged_in);$('kickOutBox').classList.toggle('hide',d.kick.logged_in&&d.kick.login.state!=='running');
@@ -444,14 +447,14 @@ async function save(group){
  for(const k of GROUPS[group]){
   if(k==='ha_entities'){body[k]=readEnts();continue;}
   if(k==='ha_notify'){body[k]=readNtf();continue;}
-  if(k==='favorites'){body[k]=$('favIn').value;continue;}
+  if(k==='favorites'){body[k]=readFavs();continue;}
   const e=document.querySelector(`[data-f="${k}"]`);
   body[k]=e.type==='checkbox'?e.checked:e.type==='number'?Number(e.value):e.value;
  }
  const r=await api('/api/settings',body);
  if(group==='ha'){haEnts=null;haNtf=null;}   // address/token may have changed
  document.querySelectorAll('[data-f]').forEach(e=>e.removeAttribute('aria-invalid'));
- if(r.ok){GROUPS[group].forEach(k=>{const e=document.querySelector(`[data-f="${k}"]`);if(e)delete e.dataset.dirty;});delete $('ents').dataset.dirty;delete $('ntf').dataset.dirty;
+ if(r.ok){GROUPS[group].forEach(k=>{const e=document.querySelector(`[data-f="${k}"]`);if(e)delete e.dataset.dirty;});delete $('ents').dataset.dirty;delete $('ntf').dataset.dirty;delete $('favEd').dataset.dirty;
   D.settings=r.settings;if(body.lang&&body.lang!==L){L=body.lang;localStorage.setItem('tvk-lang',L);applyLang();}say('m-'+group,true,t('saved'));render();}
  else{(r.fields||[]).forEach(k=>{const e=document.querySelector(`[data-f="${k}"]`);if(e)e.setAttribute('aria-invalid','true');});say('m-'+group,false,t('invalid')+(r.fields?': '+r.fields.join(', '):''));}
 }
@@ -460,6 +463,26 @@ function renderEnts(list){$('ents').innerHTML=list.map(e=>`<div class=ent data-i
  <select aria-label="Type"><option value="">${t('typeNormal')}</option><option value=pm25${e.type==='pm25'?' selected':''}>${t('typeAir')}</option></select>
  <button class=bt aria-label="${t('remove')}" data-entdel>×</button></div>`).join('');}
 function readEnts(){return [...$('ents').querySelectorAll('.ent')].map(r=>({entity_id:r.dataset.id,label:r.querySelector('input').value.trim(),type:r.querySelector('select').value}));}
+function renderFavs(l){$('favEd').innerHTML=l.map(c=>`<div class="ent fav" data-ch="${esc(c)}"><b>${esc(c)}</b><button class=bt aria-label="${t('remove')}" data-favdel>×</button></div>`).join('');}
+function readFavs(){return [...$('favEd').querySelectorAll('.fav')].map(r=>r.dataset.ch);}
+let kickF=null,kickFErr='';
+function renderFPick(){
+ const q=$('fpickQ').value.trim().toLowerCase(),have=new Set(readFavs());
+ const l=(kickF||[]).filter(c=>!have.has(c.channel)&&(!q||c.name.toLowerCase().includes(q)||c.channel.includes(q))).slice(0,80);
+ const typed=/^[a-z0-9_-]{1,40}$/.test(q)&&!have.has(q)&&!l.some(c=>c.channel===q)?`<li><button type=button data-fav="${esc(q)}"><b>${t('fpickAdd')} “${esc(q)}”</b></button></li>`:'';   // any channel, followed or not
+ $('fpickL').innerHTML=(kickFErr?`<li class="msg hint">${t(kickFErr)}</li>`:'')+l.map(c=>`<li><button type=button data-fav="${esc(c.channel)}"><img alt="" src="${esc(c.avatar||'')}" loading=lazy><b>${esc(c.name)}<small class=mono>${esc(c.channel)}</small></b>${c.live?`<span class=v>● ${t('liveTag')}</span>`:''}</button></li>`).join('')+typed
+  ||`<li class="msg hint">${t('pickNone')}</li>`;}
+$('favAdd').onclick=async()=>{
+ if($('fpick').classList.toggle('hide'))return;$('fpickQ').value='';$('fpickQ').focus();
+ if(!kickF){$('fpickL').innerHTML=`<li class="msg hint">${t('loadingShort')}</li>`;
+  const r=await api('/api/kick/followed');
+  if(r.ok){kickF=r.channels;kickFErr='';}else{kickF=[];kickFErr=r._status===400?'fpickNoKick':'fpickErr';}}
+ renderFPick();};
+$('fpickQ').addEventListener('input',renderFPick);
+$('fpickQ').addEventListener('keydown',e=>{if(e.key==='Enter'){const b=$('fpickL').querySelector('[data-fav]');if(b){e.preventDefault();b.click();}}});
+$('fpickL').addEventListener('click',e=>{const b=e.target.closest('[data-fav]');if(!b)return;
+ renderFavs([...readFavs(),b.dataset.fav]);$('favEd').dataset.dirty=1;$('fpickQ').value='';renderFPick();$('fpickQ').focus();});
+$('favEd').addEventListener('click',e=>{if(e.target.dataset.favdel!==undefined){e.target.closest('.fav').remove();$('favEd').dataset.dirty=1;if(!$('fpick').classList.contains('hide'))renderFPick();}});
 let haEnts=null,haNtf=null,ntfErr='';
 async function loadNtf(){haNtf=[];ntfErr='';const r=await api('/api/ha/notify');
  if(r.ok)haNtf=r.targets;else ntfErr=r._status===400?'ntfNoHa':'ntfErr';renderNtf();}

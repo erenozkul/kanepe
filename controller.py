@@ -1349,7 +1349,17 @@ def _kick_bearer():
 
 
 def fetch_live_followed():
-    """Live channels among the ones the logged-in user follows (paginated)."""
+    """Live channels among the ones the logged-in user follows, most viewers first."""
+    f = fetch_followed()
+    if f is None:
+        return None
+    live = [c for c in f if c["live"]]
+    live.sort(key=lambda x: -x["viewers"])
+    return live
+
+
+def fetch_followed():
+    """Every channel the logged-in user follows (paginated); None if Kick is unreachable."""
     token = _kick_bearer()
     if not token:
         return None
@@ -1358,7 +1368,7 @@ def fetch_live_followed():
         "Authorization": f"Bearer {token}",
         "Accept": "application/json",
     }
-    live, cursor, pages = [], 0, 0
+    out, cursor, pages = [], 0, 0
     while pages < 25:  # cap ~125 follows
         try:
             req = urllib.request.Request(
@@ -1368,10 +1378,10 @@ def fetch_live_followed():
             with urllib.request.urlopen(req, timeout=12) as r:
                 d = json.load(r)
         except Exception:  # noqa: BLE001
-            return None if not live else live
+            return out or None
         for c in d.get("channels", []):
-            if c.get("is_live"):
-                live.append({
+            out.append({
+                    "live": bool(c.get("is_live")),
                     "channel": c.get("channel_slug"),
                     "name": c.get("user_username") or c.get("channel_slug"),
                     "viewers": c.get("viewer_count") or 0,
@@ -1380,13 +1390,25 @@ def fetch_live_followed():
                     "avatar": c.get("profile_picture"),
                     "thumb": "https://web.kick.com/api/v1/channels/%s/thumbnail.jpeg?height=720"
                              % c.get("channel_id") if c.get("channel_id") else None,
-                })
+            })
         nc = d.get("nextCursor")
         if not nc or nc == cursor:
             break
         cursor, pages = nc, pages + 1
-    live.sort(key=lambda x: -x["viewers"])
-    return live
+    return out
+
+
+def action_kick_followed():
+    """Followed channels, for the panel's favourites picker."""
+    if not _kick_bearer():
+        return 400, {"ok": False, "error": "not signed in"}
+    f = fetch_followed()
+    if f is None:
+        return 502, {"ok": False, "error": "kick unreachable"}
+    f = [{"channel": c["channel"], "name": c["name"], "avatar": c["avatar"], "live": c["live"]}
+         for c in f if c["channel"]]
+    f.sort(key=lambda c: (c["name"] or "").lower())
+    return 200, {"ok": True, "channels": f}
 
 
 def fetch_weather():
@@ -1744,6 +1766,7 @@ API = {
     ("POST", "/api/kick/input"): lambda h, p: (200, {"ok": KICK.input(p)}),
     ("POST", "/api/kick/cookies"): lambda h, p: action_kick_cookies(p),
     ("POST", "/api/kick/logout"): lambda h, p: action_kick_logout(),
+    ("GET", "/api/kick/followed"): lambda h, p: action_kick_followed(),
 }
 
 
