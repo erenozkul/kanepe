@@ -63,7 +63,16 @@ cd ~/kanepe && ./install.sh
 
 The script installs the packages, a Python venv, the services and the labwc kiosk
 session. Then enable desktop autologin (`sudo raspi-config` → System → Auto login),
-reboot, and open `http://<pi-address>:8080` on your phone.
+reboot, and open `http://kanepe.local` (or the Pi's IP address) on your phone.
+The installer names a fresh Pi `kanepe`; if yours already has another name, the
+panel is at `http://<that-name>.local`. Port 80 is forwarded to the panel's own
+port 8080, which also still works.
+
+To rename an existing Pi to `kanepe` (replace `oldname` with its current name):
+
+```bash
+sudo hostnamectl set-hostname kanepe && sudo sed -i 's/\boldname\b/kanepe/g' /etc/hosts && sudo systemctl restart avahi-daemon
+```
 
 ## First run
 
@@ -95,11 +104,11 @@ Passwords are PBKDF2-hashed; session tokens and the API key are stored only as
 SHA-256 hashes in `auth.json` (mode 600). Sign-in is rate-limited per address.
 Browser requests to the API must carry an `X-TVK: 1` header, which blocks
 cross-site requests. The panel is meant for your home network; do not expose
-port 8080 to the internet.
+port 80 or 8080 to the internet.
 
 ## API
 
-Base: `http://<pi-address>:8080`. With a password set, send the API key header.
+Base: `http://kanepe.local` (or `:8080`). With a password set, send the API key header.
 Every endpoint accepts `GET` with query parameters or `POST` with JSON.
 
 | Action | Path | Parameters |
@@ -116,7 +125,7 @@ Every endpoint accepts `GET` with query parameters or `POST` with JSON.
 | Health (no auth) | `/healthz` | |
 
 ```bash
-curl -H "Authorization: Bearer $TVK_KEY" "http://kanepe.local:8080/open_kick?channel=somechannel"
+curl -H "Authorization: Bearer $TVK_KEY" "http://kanepe.local/open_kick?channel=somechannel"
 ```
 
 ### Home Assistant
@@ -135,6 +144,7 @@ template sensors. Put the key in `secrets.yaml` as
 | Channel strip | second Chromium window `/strip`, shown/hidden with `wlrctl` | controller |
 | Printer PiP | `ffplay` for the webcam + a Chromium info bar `/pip` | controller |
 | Controller | `controller.py`: HTTP API + panel on :8080, CDP to Chromium | `systemd --user` |
+| Port 80 | `tv-kiosk-port80`: nftables redirect 80 → 8080 | system service |
 | Remote | `remote_listener.py`: CEC keys → controller | system service |
 | TV power | `tv_power_monitor.sh`: CEC standby/on → stop/start browser | `systemd --user` |
 

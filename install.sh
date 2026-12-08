@@ -11,7 +11,7 @@ cd "$DIR"
 echo "==> Packages"
 sudo apt-get update
 sudo apt-get install -y chromium mpv streamlink ffmpeg v4l-utils wlr-randr wlrctl kanshi \
-  wireplumber python3-venv
+  wireplumber python3-venv nftables
 
 echo "==> Python venv"
 [ -d venv ] || python3 -m venv venv
@@ -32,6 +32,17 @@ systemctl --user daemon-reload
 systemctl --user enable --now tv-kiosk-controller tv-kiosk-power
 sudo systemctl daemon-reload
 sudo systemctl enable --now tv-kiosk-remote
+# a fresh Pi is "raspberrypi"; call it kanepe so the panel is http://kanepe.local
+if [ "$(hostname)" = raspberrypi ]; then
+  sudo hostnamectl set-hostname kanepe
+  sudo sed -i 's/\braspberrypi\b/kanepe/g' /etc/hosts
+  sudo systemctl restart avahi-daemon || true
+fi
+# panel on plain http://<pi>/ too: port 80 -> 8080 (the controller runs unprivileged)
+sudo cp systemd/tv-kiosk-port80.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable tv-kiosk-port80
+sudo systemctl restart tv-kiosk-port80
 
 echo "==> Wayland session (labwc)"
 mkdir -p ~/.config/labwc ~/.config/kanshi
@@ -42,13 +53,13 @@ cp config/labwc-rc.xml ~/.config/labwc/rc.xml
 cp config/labwc-environment ~/.config/labwc/environment
 [ -f ~/.config/kanshi/config ] || cp config/kanshi.config ~/.config/kanshi/config
 
-IP=$(hostname -I | awk '{print $1}')
+IP=$(hostname -I | awk '{print $1}'); HOST=$(hostname)
 cat <<EOF
 
 Done. Next:
   1. Enable desktop autologin:  sudo raspi-config  → System → Boot / Auto login → Desktop Autologin
   2. Reboot:                    sudo reboot
-  3. Open the panel:            http://$IP:8080   (set a password first, then sign in to Kick)
+  3. Open the panel:            http://$HOST.local  or  http://$IP   (set a password first, then sign in to Kick)
 
 Original labwc files were kept as *.orig in ~/.config/labwc.
 EOF

@@ -1,0 +1,13 @@
+[Unit]
+Description=Kanepe: answer on port 80 (forwards to the panel on 8080)
+After=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Own nftables table, so it never touches other firewall rules; idempotent.
+ExecStart=/usr/sbin/nft 'add table inet kanepe; flush table inet kanepe; add chain inet kanepe prerouting { type nat hook prerouting priority dstnat; }; add rule inet kanepe prerouting tcp dport 80 redirect to :8080'
+ExecStop=/usr/sbin/nft delete table inet kanepe
+
+[Install]
+WantedBy=multi-user.target
