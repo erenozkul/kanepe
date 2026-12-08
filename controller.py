@@ -1096,7 +1096,39 @@ def action_settings(params):
         return 400, {"ok": False, "error": "invalid", "fields": bad}
     if patch:
         update_config(patch)
+        if any(k.startswith("ha_") for k in patch):   # show new sensors now, not in 60 s
+            threading.Thread(target=_refresh_ha, daemon=True).start()
     return 200, {"ok": True, "settings": public_settings()}
+
+
+def _refresh_ha():
+    data = fetch_ha()
+    with _home_lock:
+        _home_data["ha"] = data
+
+
+def action_ha_entities():
+    """Sensors Home Assistant knows, for the panel's sensor picker."""
+    base = (CFG.get("ha_url") or "").rstrip("/")
+    token = CFG.get("ha_token")
+    if not base or not token:
+        return 400, {"ok": False, "error": "not configured"}
+    try:
+        req = urllib.request.Request(f"{base}/api/states", headers={"Authorization": f"Bearer {token}"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            states = json.load(r)
+    except Exception as e:  # noqa: BLE001
+        return 502, {"ok": False, "error": str(e)[:200]}
+    out = []
+    for d in states:
+        eid = d.get("entity_id", "")
+        if eid.split(".")[0] not in ("sensor", "binary_sensor"):
+            continue
+        a = d.get("attributes", {})
+        out.append({"entity_id": eid, "name": a.get("friendly_name") or eid, "state": d.get("state"),
+                    "unit": a.get("unit_of_measurement", ""), "device_class": a.get("device_class", "")})
+    out.sort(key=lambda e: e["name"].lower())
+    return 200, {"ok": True, "entities": out}
 
 
 def _run(cmd, timeout=6):
@@ -1673,6 +1705,7 @@ API = {
     ("POST", "/api/system"): lambda h, p: action_system(p.get("action", "")),
     ("GET", "/api/logs"): lambda h, p: action_logs(p.get("name", "")),
     ("POST", "/api/ha_test"): lambda h, p: action_ha_test(),
+    ("GET", "/api/ha/entities"): lambda h, p: action_ha_entities(),
     ("POST", "/api/password"): lambda h, p: h.change_password(p),
     ("POST", "/api/api_key"): lambda h, p: (200, {"ok": True, "key": AUTH.new_api_key()}),
     ("POST", "/api/sessions/revoke"): lambda h, p: h.revoke(p),

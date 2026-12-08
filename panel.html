@@ -93,8 +93,17 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 /* misc */
 .stats{display:flex;gap:28px;flex-wrap:wrap}.stats div{font-size:13px;color:var(--mut)}.stats b{display:block;font-size:24px;color:var(--fg)}
 pre.log{background:var(--card);border:1px solid var(--line);padding:10px;font-size:12px;max-height:360px;overflow:auto;white-space:pre-wrap;word-break:break-all;margin:8px 0 0}
-.ent{display:grid;grid-template-columns:1.6fr 1fr .8fr auto;gap:6px;margin-bottom:6px}
-.ent .bt{padding:0 12px}
+.ent{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line)}
+.ent small{display:block;color:var(--mut);font-size:12px;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ent select{width:auto}.ent .bt{padding:0 14px}
+.pick{border:1px solid var(--in);background:var(--card);margin-top:8px}
+.pick input{border:0;border-bottom:1px solid var(--line)}
+.pick ul{list-style:none;margin:0;padding:0;max-height:320px;overflow:auto}
+.pick li button{display:flex;width:100%;gap:10px;align-items:baseline;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 12px;cursor:pointer;min-height:48px}
+.pick li button:hover,.pick li button:focus-visible{background:var(--line)}
+.pick b{flex:1;min-width:0;font-size:14px}.pick b small{display:block;font-weight:400;color:var(--mut);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pick .v{font-size:13px;color:var(--mut);white-space:nowrap}
+.pick .msg{padding:10px 12px;margin:0}
 .keybox{border:1px solid var(--acc);background:var(--accbg);padding:10px 12px;margin-top:8px;word-break:break-all}
 /* auth screen */
 .auth{max-width:380px;margin:12vh auto 0;padding:0 20px}
@@ -196,7 +205,7 @@ pre.log{background:var(--card);border:1px solid var(--line);padding:10px;font-si
   <div class=fr><label for=f-ha_url><b data-i18n=haUrl></b></label><input id=f-ha_url type=url data-f=ha_url placeholder="http://homeassistant.local:8123"></div>
   <div class=fr><label for=f-ha_token><b data-i18n=haToken></b><span data-i18n=haTokenTxt></span></label><input id=f-ha_token type=password autocomplete=off data-f=ha_token></div>
   <div class=fr><label for=f-ha_notify><b data-i18n=haNotify></b><span data-i18n=haNotifyTxt></span></label><input id=f-ha_notify type=text autocapitalize=off data-f=ha_notify placeholder="persistent_notification, mobile_app_phone"></div>
-  <div class=fr><label><b data-i18n=haEnt></b><span data-i18n=haEntTxt></span></label><div><div id=ents></div><button class=bt id=entAdd data-i18n=add></button></div></div>
+  <div class=fr><label><b data-i18n=haEnt></b><span data-i18n=haEntTxt></span></label><div><div id=ents></div><button class=bt id=entAdd data-i18n=addSensor style="margin-top:8px"></button><div id=pick class="pick hide"><input type=search id=pickQ autocomplete=off data-i18n-ph=pickPh aria-label="Search"><ul id=pickL></ul></div></div></div>
   <p class=row><button class="bt p" data-save=ha data-i18n=save></button><button class=bt id=haTest data-i18n=haTest></button></p><div class=msg id=m-ha></div>
  </div>
 </div></section>
@@ -255,7 +264,7 @@ const I = {
   night:'Night mode',nightTxt:'A dim clock instead of the home screen',nightHours:'Night hours',autoSlide:'Auto-slide',autoSlideTxt:'Wait, then step every',sec:'s',
   notifyLive:'Went-live notice',notifyLiveTxt:'Show on the TV when someone you follow goes live',save:'Save',saved:'Saved',invalid:'Check the highlighted values',
   haTxt:'Sensors on the home screen and health alerts (Pi too hot, stream keeps dropping, remote service down).',haUrl:'Address',haToken:'Long-lived token',haTokenTxt:'Leave blank to keep the current one',tokenSet:'•••••••• (set)',
-  haNotify:'Notify targets',haNotifyTxt:'persistent_notification or mobile_app_<phone>',haEnt:'Home screen sensors',haEntTxt:'entity_id · label · type (pm25 or empty)',add:'Add',remove:'Remove',
+  haNotify:'Notify targets',haNotifyTxt:'persistent_notification or mobile_app_<phone>',haEnt:'Home screen sensors',haEntTxt:'Pick from Home Assistant; rename as you like',add:'Add',remove:'Remove',addSensor:'+ Add sensor',pickPh:'Search sensors…',pickNone:'No matching sensors',pickNoHa:'Save the address and token first',pickErr:'Could not reach Home Assistant',typeNormal:'Value',typeAir:'Air quality (PM2.5)',loadingShort:'Loading…',
   haTest:'Send test',haSent:'Sent to {n} target(s)',haNone:'Nothing sent: check the address, token and targets',
   printerTxt:'Shows the 3D printer webcam over a stream while it prints. Leave the host empty to turn it off.',printerHost:'Printer host',pipOn:'Picture-in-picture',pipOnTxt:'Long-press OK on the remote toggles it',
   securityTxt:'The panel asks for a password. Automations (Home Assistant rest_command) use the API key instead. Services on the Pi itself need neither.',
@@ -285,7 +294,7 @@ const I = {
   night:'Gece modu',nightTxt:'Ana ekran yerine soluk bir saat',nightHours:'Gece saatleri',autoSlide:'Otomatik geçiş',autoSlideTxt:'Bekle, sonra şu aralıkla geç',sec:'sn',
   notifyLive:'Yayın bildirimi',notifyLiveTxt:'Takip ettiğin biri yayına başlayınca TV\'de göster',save:'Kaydet',saved:'Kaydedildi',invalid:'İşaretli değerleri kontrol et',
   haTxt:'Ana ekrandaki sensörler ve sağlık uyarıları (Pi ısındı, yayın kopuyor, kumanda servisi durdu).',haUrl:'Adres',haToken:'Uzun ömürlü token',haTokenTxt:'Değiştirmeyeceksen boş bırak',tokenSet:'•••••••• (ayarlı)',
-  haNotify:'Bildirim hedefleri',haNotifyTxt:'persistent_notification ya da mobile_app_<telefon>',haEnt:'Ana ekran sensörleri',haEntTxt:'entity_id · etiket · tür (pm25 ya da boş)',add:'Ekle',remove:'Sil',
+  haNotify:'Bildirim hedefleri',haNotifyTxt:'persistent_notification ya da mobile_app_<telefon>',haEnt:'Ana ekran sensörleri',haEntTxt:'Home Assistant\'tan seç; adını istediğin gibi değiştir',add:'Ekle',remove:'Sil',addSensor:'+ Sensör ekle',pickPh:'Sensör ara…',pickNone:'Eşleşen sensör yok',pickNoHa:'Önce adresi ve token\'ı kaydet',pickErr:'Home Assistant\'a ulaşılamadı',typeNormal:'Değer',typeAir:'Hava kalitesi (PM2.5)',loadingShort:'Yükleniyor…',
   haTest:'Test gönder',haSent:'{n} hedefe gönderildi',haNone:'Gönderilemedi: adres, token ve hedefleri kontrol et',
   printerTxt:'Yazıcı baskıdayken web kamerasını yayının üstünde gösterir. Kapatmak için adresi boş bırak.',printerHost:'Yazıcı adresi',pipOn:'Resim içinde resim',pipOnTxt:'Kumandada OK\'ye uzun basınca açılıp kapanır',
   securityTxt:'Panel şifre ister. Otomasyonlar (Home Assistant rest_command) bunun yerine API anahtarı kullanır. Pi\'nin kendi servisleri ikisinden de muaf.',
@@ -436,17 +445,39 @@ async function save(group){
   body[k]=e.type==='checkbox'?e.checked:e.type==='number'?Number(e.value):e.value;
  }
  const r=await api('/api/settings',body);
+ if(group==='ha')haEnts=null;   // address/token may have changed
  document.querySelectorAll('[data-f]').forEach(e=>e.removeAttribute('aria-invalid'));
  if(r.ok){GROUPS[group].forEach(k=>{const e=document.querySelector(`[data-f="${k}"]`);if(e)delete e.dataset.dirty;});delete $('ents').dataset.dirty;
   D.settings=r.settings;if(body.lang&&body.lang!==L){L=body.lang;localStorage.setItem('tvk-lang',L);applyLang();}say('m-'+group,true,t('saved'));render();}
  else{(r.fields||[]).forEach(k=>{const e=document.querySelector(`[data-f="${k}"]`);if(e)e.setAttribute('aria-invalid','true');});say('m-'+group,false,t('invalid')+(r.fields?': '+r.fields.join(', '):''));}
 }
 document.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>save(b.dataset.save));
-function renderEnts(list){$('ents').innerHTML=list.map(e=>`<div class=ent><input type=text aria-label="entity_id" value="${esc(e.entity_id)}" placeholder="sensor.pm25"><input type=text aria-label="label" value="${esc(e.label)}"><input type=text aria-label="type" value="${esc(e.type)}" placeholder="pm25"><button class=bt aria-label="${t('remove')}" data-entdel>×</button></div>`).join('');}
-function readEnts(){return [...$('ents').querySelectorAll('.ent')].map(r=>{const i=r.querySelectorAll('input');return{entity_id:i[0].value.trim(),label:i[1].value.trim(),type:i[2].value.trim()};}).filter(e=>e.entity_id);}
-$('entAdd').onclick=()=>{const l=readEnts();l.push({entity_id:'',label:'',type:''});renderEnts(l);$('ents').dataset.dirty=1;};
-$('ents').addEventListener('click',e=>{if(e.target.dataset.entdel!==undefined){e.target.parentElement.remove();$('ents').dataset.dirty=1;}});
+function renderEnts(list){$('ents').innerHTML=list.map(e=>`<div class=ent data-id="${esc(e.entity_id)}"><div><input type=text aria-label="${esc(e.entity_id)}" value="${esc(e.label)}" maxlength=30><small class=mono>${esc(e.entity_id)}</small></div>
+ <select aria-label="Type"><option value="">${t('typeNormal')}</option><option value=pm25${e.type==='pm25'?' selected':''}>${t('typeAir')}</option></select>
+ <button class=bt aria-label="${t('remove')}" data-entdel>×</button></div>`).join('');}
+function readEnts(){return [...$('ents').querySelectorAll('.ent')].map(r=>({entity_id:r.dataset.id,label:r.querySelector('input').value.trim(),type:r.querySelector('select').value}));}
+let haEnts=null;
+function renderPick(){
+ const q=$('pickQ').value.trim().toLowerCase(),have=new Set(readEnts().map(e=>e.entity_id));
+ const l=(haEnts||[]).filter(e=>!have.has(e.entity_id)&&(!q||e.name.toLowerCase().includes(q)||e.entity_id.includes(q))).slice(0,80);
+ $('pickL').innerHTML=l.length?l.map(e=>`<li><button type=button data-pick="${esc(e.entity_id)}"><b>${esc(e.name)}<small class=mono>${esc(e.entity_id)}</small></b><span class=v>${esc(e.state)}${e.unit?' '+esc(e.unit):''}</span></button></li>`).join(''):`<li class="msg hint">${t('pickNone')}</li>`;
+}
+$('entAdd').onclick=async()=>{
+ const p=$('pick');if(!p.classList.toggle('hide')){$('pickQ').value='';$('pickQ').focus();
+  if(!haEnts){$('pickL').innerHTML=`<li class="msg hint">${t('loadingShort')}</li>`;
+   const r=await api('/api/ha/entities');
+   if(!r.ok){$('pickL').innerHTML=`<li class="msg err">${t(r._status===400?'pickNoHa':'pickErr')}</li>`;return;}
+   haEnts=r.entities;}
+  renderPick();}
+};
+$('pickQ').addEventListener('input',renderPick);
+$('pickL').addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(!b)return;
+ const h=haEnts.find(x=>x.entity_id===b.dataset.pick),l=readEnts();
+ l.push({entity_id:h.entity_id,label:h.name.slice(0,30),type:h.device_class==='pm25'?'pm25':''});
+ renderEnts(l);$('ents').dataset.dirty=1;renderPick();$('pickQ').focus();});
+$('ents').addEventListener('click',e=>{if(e.target.dataset.entdel!==undefined){e.target.closest('.ent').remove();$('ents').dataset.dirty=1;if(haEnts)renderPick();}});
 $('ents').addEventListener('input',()=>$('ents').dataset.dirty=1);
+$('ents').addEventListener('change',()=>$('ents').dataset.dirty=1);
 $('haTest').onclick=async()=>{const r=await api('/api/ha_test',{});say('m-ha',r.ok,r.ok?t('haSent',{n:r.sent}):t('haNone'));};
 document.querySelectorAll('.lng button').forEach(b=>b.onclick=async()=>{L=b.dataset.lang;localStorage.setItem('tvk-lang',L);applyLang();
  const r=await api('/api/settings',{lang:L});if(r.ok){D.settings=r.settings;render();}});
