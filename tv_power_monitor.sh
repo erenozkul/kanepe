@@ -55,8 +55,13 @@ cec-ctl -d "$CEC" --playback >/dev/null 2>&1
 # (needed for the remote listener). Also satisfies "TV on -> show the Pi".
 assert_active_source() {
   cec-ctl -d "$CEC" --playback >/dev/null 2>&1
-  cec-ctl -d "$CEC" --active-source phys-addr=1.0.0.0 >/dev/null 2>&1
-  log "active source asserted"
+  # The address says which TV input (or receiver port) the Pi is on; the kernel
+  # learns it from the TV's EDID. f.f.f.f = not known yet, so fall back to HDMI 1.
+  local pa
+  pa=$(cec-ctl -d "$CEC" 2>/dev/null | awk -F': *' '/Physical Address/ {print $2; exit}')
+  case "$pa" in ""|f.f.f.f) pa=1.0.0.0 ;; esac
+  cec-ctl -d "$CEC" --active-source phys-addr="$pa" >/dev/null 2>&1
+  log "active source asserted ($pa)"
 }
 
 tv_state() {
