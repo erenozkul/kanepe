@@ -6,6 +6,9 @@ Wants=network-online.target
 [Service]
 ExecStart=/home/pi/tv-kiosk/venv/bin/python /home/pi/tv-kiosk/controller.py
 WorkingDirectory=/home/pi/tv-kiosk
+# Ask for IPv4 and IPv6 addresses one after the other: some routers drop one of two
+# parallel DNS replies, and each lookup then stalls 5 s (stream start took ~10 s).
+Environment=RES_OPTIONS=single-request
 Restart=always
 RestartSec=2
 
