@@ -22,6 +22,8 @@ web panel.
   channel strip over the video, OK switches, BACK returns home.
 - **Notifications**: "X went live" on the TV; health alerts (Pi too hot, stream keeps
   dropping, remote service down) to Home Assistant.
+- **Profiles**: everyone in the house gets their own Kick account, favourites, home
+  screen settings and notifications. The TV asks "Who's watching?" when it turns on.
 - **Printer camera** picture-in-picture while a Klipper/Moonraker printer is printing.
 - **Web panel** (installable as an app on your phone): remote, channels, Kick sign-in,
   settings, Home Assistant, security, logs. English and Turkish.
@@ -133,8 +135,8 @@ The last shown channel/page is kept in `state.json` and restored after a crash o
 
 | File | Purpose |
 |------|---------|
-| `config.json` | Settings (created from `config.example.json`; the panel edits it) |
-| `kick_cookies.json` | Kick session (written by the sign-in) |
+| `config.json` | Settings and profiles (created from `config.example.json`; the panel edits it) |
+| `profiles/<id>/kick_cookies.json` | That profile's Kick session (written by the sign-in) |
 | `auth.json` | Panel password hash, sessions, API key hash |
 
 ## Troubleshooting

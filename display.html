@@ -72,6 +72,15 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);overflow:hid
 .lc .n{font-size:84px;font-weight:700;letter-spacing:-2px}
 .lc .t{font-size:30px;color:#cbd5e1;max-width:1200px}
 .lc .s{font-size:22px;color:var(--muted);letter-spacing:4px;font-weight:700}
+/* "Who's watching?" profile picker */
+#who{position:absolute;inset:0;z-index:16;background:#000;display:none;flex-direction:column;justify-content:center;align-items:center;gap:70px}
+#who.on{display:flex}
+#who h1{font-size:72px;font-weight:600;margin:0;letter-spacing:-1px}
+#who .ps{display:flex;gap:56px}
+#who .p{display:flex;flex-direction:column;align-items:center;gap:22px;opacity:.55;transition:opacity .15s,transform .15s}
+#who .p .a{width:200px;height:200px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:96px;font-weight:700;color:#fff;border:6px solid transparent}
+#who .p b{font-size:36px;font-weight:600}
+#who .p.sel{opacity:1;transform:scale(1.08)}#who .p.sel .a{border-color:#fff}
 /* night (C · Sade) */
 #night{position:absolute;inset:0;z-index:15;background:#0A0A0C;display:none;flex-direction:column;justify-content:center;align-items:center}
 #night.on{display:flex}
@@ -90,6 +99,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);overflow:hid
  <div class=sys id=sys></div>
  <div id=loading></div>
  <div id=night></div>
+ <div id=who></div>
 </div>
 <script>
 const ICON={sun:'<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/>',
@@ -111,11 +121,11 @@ const aqColor=v=>(v=+v)<=12?'var(--ok)':v<=35?'var(--warn)':v<=55?'#fb923c':'var
 const S={
  en:{aq:['Good','Moderate','Sensitive','Unhealthy'],air:'Air',temp:'TEMP',live:'LIVE',liveNow:'LIVE NOW',auto:'AUTO-SLIDE',viewers:'viewers',
   empty:'Nobody you follow is live right now',emptySub:'They will show up here when they go live.',wentLive:'is live',opening:'OPENING STREAM…',
-  hint:['select','watch','BACK','home'],
+  hint:['select','watch','BACK','home'],who:"Who's watching?",
   wx:{0:'Clear',1:'Mostly clear',2:'Partly cloudy',3:'Cloudy',45:'Fog',51:'Drizzle',61:'Rain',65:'Heavy rain',66:'Freezing rain',71:'Snow',75:'Heavy snow',77:'Snow grains',80:'Showers',82:'Heavy showers',85:'Snow showers',95:'Thunderstorm',96:'Hailstorm'}},
  tr:{aq:['İyi','Orta','Hassas','Kötü'],air:'Hava',temp:'ISI',live:'CANLI',liveNow:'CANLI YAYINLAR',auto:'OTOMATİK GEÇİŞ',viewers:'izleyici',
   empty:'Takip ettiğin kimse şu an yayında değil',emptySub:'Biri yayına başlayınca burada görünecek.',wentLive:'yayına başladı',opening:'YAYIN AÇILIYOR…',
-  hint:['seç','izle','GERİ','ana ekran'],
+  hint:['seç','izle','GERİ','ana ekran'],who:'Kim izliyor?',
   wx:{0:'Açık',1:'Az bulutlu',2:'Parçalı bulutlu',3:'Bulutlu',45:'Sisli',51:'Çisenti',61:'Yağmurlu',65:'Kuvvetli yağmur',66:'Dondurucu yağmur',71:'Karlı',75:'Yoğun kar',77:'Kar taneleri',80:'Sağanak',82:'Kuvvetli sağanak',85:'Kar sağanağı',95:'Gök gürültülü',96:'Dolu fırtınası'}}};
 let L='en';
 const t=k=>S[L][k], LOC=()=>L==='tr'?'tr-TR':'en-GB';
@@ -223,12 +233,33 @@ async function load(){
     live=data.live||[];
     if(S[data.lang]&&data.lang!==L){L=data.lang;document.documentElement.lang=L;tick();}
     if(data.auto_slide){AUTO_IDLE=data.auto_slide.idle*1000;AUTO_STEP=data.auto_slide.step*1000;}
-    renderHint(); renderTop(); renderHero();
+    renderHint(); renderTop(); renderHero(); renderWho();
     (data.events||[]).filter(e=>e.ts>seenEvent).forEach(e=>{seenEvent=e.ts;if(data.notify_live!==false)showToast(e);});
   }catch(e){}
 }
+// ---- "Who's watching?": shown after boot / TV on when there are several profiles
+let whoSel=null;
+const whoOn=()=>$('who').classList.contains('on');
+function renderWho(){
+  const ps=data.profiles||[],on=!!data.pick&&ps.length>1;
+  $('who').classList.toggle('on',on);if(!on)return;
+  if(!ps.some(p=>p.id===whoSel))whoSel=data.profile;
+  $('who').innerHTML=`<h1 class=g>${esc(t('who'))}</h1><div class=ps>${ps.map(p=>`<div class="p${p.id===whoSel?' sel':''}"><div class="a g" style="background:${esc(p.color)}">${esc((p.name[0]||'?').toUpperCase())}</div><b>${esc(p.name)}</b></div>`).join('')}</div>`;
+}
+async function pickWho(){
+  data.pick=false;renderWho();
+  await fetch('/api/profile/switch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:whoSel})});
+  setTimeout(load,800);   // the new profile's live list needs a moment
+}
 // ---- keys (TV remote → controller → keydown)
 document.addEventListener('keydown',e=>{
+  if(whoOn()){
+    const ps=data.profiles,i=Math.max(0,ps.findIndex(p=>p.id===whoSel));
+    if(e.key==='ArrowRight'||e.key==='ArrowDown')whoSel=ps[Math.min(i+1,ps.length-1)].id;
+    else if(e.key==='ArrowLeft'||e.key==='ArrowUp')whoSel=ps[Math.max(i-1,0)].id;
+    else if(e.key==='Enter')pickWho();
+    e.preventDefault();renderWho();return;
+  }
   const wasNight=$('night').classList.contains('on');
   lastKey=Date.now(); wakeUntil=Date.now()+120000;   // any key wakes the night screen for 2 min
   if(wasNight){tick();e.preventDefault();return;}

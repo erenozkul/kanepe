@@ -35,3 +35,4 @@ mockups/
 
 # Personal Home Assistant dashboard (device-specific; the web panel replaces it)
 ha/tv_kiosk_dashboard.yaml
+profiles/

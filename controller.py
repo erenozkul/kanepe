@@ -37,7 +37,7 @@ MPV_SOCK = os.path.join(BASE, "mpv.sock")
 PIP_TITLE = "pipcam"  # window title for the printer-cam PiP (labwc positions it)
 PIP_MATCH = f"window_title {PIP_TITLE}"  # pgrep/pkill marker for the ffplay proc
 PLAY_KICK = os.path.join(BASE, "play_kick.sh")
-COOKIES_PATH = os.path.join(BASE, "kick_cookies.json")
+PROFILES_DIR = os.path.join(BASE, "profiles")   # profiles/<id>/: that profile's Kick session
 DISPLAY_HTML = os.path.join(BASE, "display.html")  # the TV home screen
 STRIP_HTML = os.path.join(BASE, "strip.html")      # in-stream channel cards
 # Fonts installed for both Chromium (served here) and mpv's overlays (fontconfig).
@@ -77,10 +77,17 @@ DEFAULTS = {
     "ha_notify": ["persistent_notification"],
 }
 
+# Settings each profile keeps for itself; everything else is shared by the household.
+# A profile without its own value for a key uses the shared (top-level) one.
+PROFILE_KEYS = frozenset({
+    "favorites", "lang", "home_url", "night_enabled", "night_start", "night_end",
+    "auto_slide_idle", "auto_slide_step", "notify_live", "ha_entities", "ha_notify"})
+PROFILE_COLORS = ["#16A34A", "#2563EB", "#DB2777", "#EA580C", "#7C3AED", "#0891B2"]
+
 _lock = threading.Lock()
 
 
-def load_config():
+def _read_raw():
     cfg = dict(DEFAULTS)
     try:
         with open(CONFIG_PATH) as f:
@@ -88,6 +95,46 @@ def load_config():
     except FileNotFoundError:
         pass
     return cfg
+
+
+def _active(raw):
+    profiles = raw.get("profiles") or []
+    return next((p for p in profiles if p["id"] == raw.get("profile")),
+                profiles[0] if profiles else None)
+
+
+def _effective(raw):
+    cfg = dict(raw)
+    act = _active(raw)
+    if act:
+        cfg.update(act.get("settings") or {})
+        cfg["profile"] = act["id"]
+    return cfg
+
+
+def _write_raw(raw):
+    tmp = CONFIG_PATH + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(raw, f, indent=2)
+    os.replace(tmp, CONFIG_PATH)
+
+
+def load_config():
+    """Effective config; on first run with profiles, the existing setup becomes profile 1
+    (its Kick session moves into profiles/p1/)."""
+    raw = _read_raw()
+    if not raw.get("profiles"):
+        raw["profiles"] = [{"id": "p1", "name": "Profil 1" if raw.get("lang") == "tr" else "Profile 1",
+                            "color": PROFILE_COLORS[0], "settings": {}}]
+        raw["profile"] = "p1"
+        d = os.path.join(PROFILES_DIR, "p1")
+        os.makedirs(d, exist_ok=True)
+        for old in ("kick_cookies.json", "kick-login-profile"):
+            if os.path.exists(os.path.join(BASE, old)):
+                os.replace(os.path.join(BASE, old), os.path.join(d, old))
+        if os.path.exists(CONFIG_PATH):
+            _write_raw(raw)
+    return _effective(raw)
 
 
 CFG = load_config()
@@ -131,21 +178,27 @@ def T(key, **kw):
 
 
 def update_config(patch):
-    """Merge patch into config.json and reload CFG live."""
+    """Merge patch into config.json (profile keys into the active profile) and reload CFG live."""
     global CFG
-    cfg = dict(DEFAULTS)
-    try:
-        with open(CONFIG_PATH) as f:
-            cfg.update(json.load(f))
-    except FileNotFoundError:
-        pass
-    cfg.update(patch)
-    tmp = CONFIG_PATH + ".tmp"
-    with open(tmp, "w") as f:
-        json.dump(cfg, f, indent=2)
-    os.replace(tmp, CONFIG_PATH)
-    CFG = cfg
-    return cfg
+    with _lock:
+        raw = _read_raw()
+        act = _active(raw)
+        for k, v in patch.items():
+            if act and k in PROFILE_KEYS:
+                act.setdefault("settings", {})[k] = v
+            else:
+                raw[k] = v
+        _write_raw(raw)
+        CFG = _effective(raw)
+    return CFG
+
+
+def profile_dir(pid=None):
+    return os.path.join(PROFILES_DIR, pid or CFG.get("profile") or "p1")
+
+
+def cookies_path():
+    return os.path.join(profile_dir(), "kick_cookies.json")
 
 
 def save_kick_cookies(session_token, kick_session, xsrf):
@@ -165,11 +218,13 @@ def save_kick_cookies(session_token, kick_session, xsrf):
     ]
     if not cookies:
         return False
-    tmp = COOKIES_PATH + ".tmp"
+    path = cookies_path()
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
     with open(tmp, "w") as f:
         json.dump(cookies, f, indent=2)
-    os.replace(tmp, COOKIES_PATH)
-    os.chmod(COOKIES_PATH, 0o600)
+    os.replace(tmp, path)
+    os.chmod(path, 0o600)
     return True
 
 
@@ -1245,6 +1300,7 @@ def action_panel(sid=None):
                "pip": pip_running(), "printer": bool(_printer_host())},
         "live": live,
         "settings": public_settings(),
+        "profiles": profiles_public(), "profile": CFG.get("profile"),
         "kick": {"logged_in": _kick_bearer() is not None, "login": KICK.status()},
         "sys": sys_, "printer": printer, "services": _services(), "logs": list(LOGS),
         "security": {"api_key": AUTH.api_key_info(), "sessions": AUTH.sessions(sid),
@@ -1275,8 +1331,12 @@ def _kick_login_done(ck):
     threading.Thread(target=_refresh_live, daemon=True).start()
 
 
-KICK_LOGIN_PROFILE = os.path.join(BASE, "kick-login-profile")
-KICK = KickLogin(KICK_LOGIN_PROFILE, _kick_token_works, _kick_login_done, env=_wl_env())
+def _new_kick_login():   # each profile signs in with its own browser profile
+    return KickLogin(os.path.join(profile_dir(), "kick-login-profile"), _kick_token_works,
+                     _kick_login_done, env=_wl_env())
+
+
+KICK = _new_kick_login()
 
 
 def action_kick_cookies(params):
@@ -1291,10 +1351,9 @@ def action_kick_cookies(params):
 
 def action_kick_logout():
     KICK.stop()
-    for p in (COOKIES_PATH,):
-        if os.path.exists(p):
-            os.remove(p)
-    shutil.rmtree(KICK_LOGIN_PROFILE, ignore_errors=True)
+    if os.path.exists(cookies_path()):
+        os.remove(cookies_path())
+    shutil.rmtree(os.path.join(profile_dir(), "kick-login-profile"), ignore_errors=True)
     with _home_lock:
         _home_data["live"] = []
     return 200, {"ok": True}
@@ -1308,7 +1367,86 @@ def home_data():
     data["auto_slide"] = {"idle": CFG.get("auto_slide_idle", 20), "step": CFG.get("auto_slide_step", 8)}
     data["notify_live"] = CFG.get("notify_live", True)
     data["lang"] = lang()
+    data["profiles"] = profiles_public()
+    data["profile"] = CFG.get("profile")
+    data["pick"] = _pick_pending and len(data["profiles"]) > 1   # TV shows "Who's watching?"
     return data
+
+
+# -- Profiles -----------------------------------------------------------------
+_profile_gen = 0   # bumped on every switch, so pollers drop the old profile's state
+# Ask "Who's watching?" after the Pi boots (not on a mere controller restart) and when the TV turns on.
+try:
+    _pick_pending = float(open("/proc/uptime").read().split()[0]) < 300
+except (OSError, ValueError):
+    _pick_pending = False
+
+
+def profiles_public():
+    return [{"id": p["id"], "name": p["name"], "color": p.get("color") or PROFILE_COLORS[0]}
+            for p in CFG.get("profiles") or []]
+
+
+def switch_profile(pid):
+    global KICK, _profile_gen, _pick_pending
+    if not any(p["id"] == pid for p in CFG.get("profiles") or []):
+        return 404, {"ok": False, "error": "no such profile"}
+    _pick_pending = False
+    if pid != CFG.get("profile"):
+        KICK.stop()
+        update_config({"profile": pid})
+        KICK = _new_kick_login()
+        _profile_gen += 1
+        with _home_lock:
+            _home_data.update(live=[], events=[], ha=[])
+        threading.Thread(target=_refresh_live, daemon=True).start()
+        threading.Thread(target=_refresh_ha, daemon=True).start()
+    return 200, {"ok": True, "profile": pid}
+
+
+def action_profile_save(p):
+    """Create (no id) or rename/recolour a profile."""
+    name = str(p.get("name") or "").strip()[:24]
+    color = p.get("color") if p.get("color") in PROFILE_COLORS else None
+    if not name:
+        return 400, {"ok": False, "error": "name required", "fields": ["name"]}
+    profiles = [dict(x) for x in CFG.get("profiles") or []]
+    if p.get("id"):
+        hit = next((x for x in profiles if x["id"] == p["id"]), None)
+        if not hit:
+            return 404, {"ok": False, "error": "no such profile"}
+        hit["name"] = name
+        hit["color"] = color or hit.get("color")
+    else:
+        if len(profiles) >= 8:
+            return 400, {"ok": False, "error": "too many profiles"}
+        n = 1
+        while any(x["id"] == f"p{n}" for x in profiles):
+            n += 1
+        profiles.append({"id": f"p{n}", "name": name, "settings": {"favorites": []},
+                         "color": color or PROFILE_COLORS[len(profiles) % len(PROFILE_COLORS)]})
+    update_config({"profiles": profiles})
+    return 200, {"ok": True, "profiles": profiles_public()}
+
+
+def action_profile_delete(p):
+    pid = p.get("id")
+    profiles = [x for x in CFG.get("profiles") or [] if x["id"] != pid]
+    if len(profiles) == len(CFG.get("profiles") or []):
+        return 404, {"ok": False, "error": "no such profile"}
+    if not profiles:
+        return 400, {"ok": False, "error": "last profile"}
+    if pid == CFG.get("profile"):
+        switch_profile(profiles[0]["id"])
+    update_config({"profiles": profiles})
+    shutil.rmtree(profile_dir(pid), ignore_errors=True)   # its Kick session
+    return 200, {"ok": True, "profiles": profiles_public()}
+
+
+def action_profile_ask():
+    global _pick_pending
+    _pick_pending = True
+    return 200, {"ok": True}
 
 
 # ---------------------------------------------------------------------------
@@ -1340,7 +1478,7 @@ def _get_json(url, ua=False, timeout=10):
 def _kick_bearer():
     """The logged-in Kick session token (from kick_cookies.json), URL-decoded."""
     try:
-        for c in json.load(open(os.path.join(BASE, "kick_cookies.json"))):
+        for c in json.load(open(cookies_path())):
             if c["name"] == "session_token":
                 return urllib.parse.unquote(c["value"])
     except Exception:  # noqa: BLE001
@@ -1440,8 +1578,13 @@ def fetch_weather():
 
 def _followed_poller():
     seen = None  # channels live at the previous poll; None until the first one
+    gen = None
     while True:
+        if gen != _profile_gen:   # another profile: its follows are not "newly live"
+            gen, seen = _profile_gen, None
         live = fetch_live_followed()
+        if gen != _profile_gen:
+            continue
         if live is not None:  # keep previous list on transient failure
             now = {c["channel"] for c in live}
             new = [c for c in live if seen is not None and c["channel"] not in seen]
@@ -1767,6 +1910,10 @@ API = {
     ("POST", "/api/kick/cookies"): lambda h, p: action_kick_cookies(p),
     ("POST", "/api/kick/logout"): lambda h, p: action_kick_logout(),
     ("GET", "/api/kick/followed"): lambda h, p: action_kick_followed(),
+    ("POST", "/api/profile/switch"): lambda h, p: switch_profile(p.get("id")),
+    ("POST", "/api/profile/save"): lambda h, p: action_profile_save(p),
+    ("POST", "/api/profile/delete"): lambda h, p: action_profile_delete(p),
+    ("POST", "/api/profile/ask"): lambda h, p: action_profile_ask(),
 }
 
 

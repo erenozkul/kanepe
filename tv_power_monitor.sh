@@ -89,6 +89,7 @@ go_on() {
   assert_active_source
   printf '%s\n' "$DISPLAY_STATE" > "$DIR/state.json"
   rm -f "$DIR/tv_off"
+  curl -s -m 3 -X POST http://localhost:8080/api/profile/ask >/dev/null 2>&1  # "Who's watching?"
 }
 
 # Initialise from current state WITHOUT firing the transition action, so a

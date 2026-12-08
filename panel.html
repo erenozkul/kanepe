@@ -62,6 +62,12 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .bt{min-height:44px;padding:0 16px;border:1px solid var(--fg);background:var(--card);font-weight:700;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
 .bt.p{background:var(--fg);color:var(--bg)}.bt.d{border-color:var(--bad);color:var(--bad)}
 .bt:disabled{opacity:.45;cursor:default}
+.pav{width:36px;height:36px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:16px;flex:none;border:0;padding:0}
+.pchip{display:flex;align-items:center;gap:8px;color:var(--fg);text-decoration:none;font-weight:700;font-size:14px;min-height:36px;max-width:40vw}
+.pchip .pav{width:30px;height:30px;font-size:14px}.pchip span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr2{display:flex;align-items:center;gap:12px}
+.prof{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.prof input{flex:1;min-width:0}.prof .bt{padding:0 14px}
 .tag{display:inline-flex;gap:6px;align-items:center;background:var(--accbg);color:var(--acc);font-weight:700;font-size:13px;padding:4px 10px}
 .tag.no{background:var(--badbg);color:var(--bad)}
 .sw{position:relative;width:48px;height:28px;flex:none}.sw input{opacity:0;position:absolute;inset:0;margin:0;cursor:pointer}
@@ -146,7 +152,7 @@ pre.log{background:var(--card);border:1px solid var(--line);padding:10px;font-si
 
 <div id=app class=hide>
 <header><div class=top><div><h1 class=brand><img class=lm src="/static/mark.png" alt=""><img class=dm src="/static/mark-dark.png" alt="">Kanepe</h1><div class=sub id=statusLine>…</div></div>
- <div class=lng role=group aria-label="Language"><button data-lang=tr>TR</button><button data-lang=en>EN</button></div></div>
+ <div class=tr2><a href="#profiles" class=pchip id=pchip></a><div class=lng role=group aria-label="Language"><button data-lang=tr>TR</button><button data-lang=en>EN</button></div></div></div>
  <nav id=nav></nav></header>
 <main>
 <a href="#more" class=backbar id=backBar></a>
@@ -209,6 +215,13 @@ pre.log{background:var(--card);border:1px solid var(--line);padding:10px;font-si
     <button class=bt id=ckSave style="margin-top:8px" data-i18n=save></button><div class=msg id=m-ck></div></details>
   </div>
  </div>
+</div></section>
+
+<section id=s-profiles><div class=cols>
+ <aside><h2 data-i18n=profiles></h2><p data-i18n=profTxt></p></aside>
+ <div><div id=profList></div>
+  <form class=row id=profAdd style="margin-top:14px"><input id=profName type=text maxlength=24 data-i18n-ph=profName aria-label="Name"><button class="bt p" data-i18n=addProfile></button></form>
+  <div class=msg id=m-profiles></div></div>
 </div></section>
 
 <section id=s-display><div class=cols>
@@ -274,7 +287,7 @@ pre.log{background:var(--card);border:1px solid var(--line);padding:10px;font-si
 <script>
 'use strict';
 const I = {
- en:{remote:'Remote',channels:'Channels',kick:'Kick',display:'Display',ha:'Home Assistant',printer:'Printer camera',security:'Security',system:'System',settings:'Settings',
+ en:{remote:'Remote',channels:'Channels',kick:'Kick',display:'Display',ha:'Home Assistant',printer:'Printer camera',security:'Security',system:'System',settings:'Settings',profiles:'Profiles',profTxt:'Everyone gets their own Kick account, favourites, home screen and notifications. The TV asks who is watching when it turns on.',addProfile:'Add',profName:'New profile name',active:'Active',use:'Switch',profDel:'Delete {name}? Its Kick sign-in and settings are removed.',profColor:'Change colour',
   back:'Back',home:'Home',mute:'Mute',open:'Open on TV',openPh:'Kick channel or web address',openBtn:'Open',liveNow:'Live now',nothing:'Nothing is playing',
   homeScreen:'Home screen',noLive:'Nobody you follow is live.',noKick:'Sign in with Kick to see who is live.',viewers:'viewers',
   tvOn:'On',tvOff:'Off',turnOff:'TV off',turnOn:'TV on',
@@ -304,7 +317,7 @@ const I = {
   setupT:'Set a password',setupP:'First run: choose a panel password (8+ characters).',setupB:'Save and continue',pw2:'Repeat password',mismatch:'Passwords do not match',
   loginT:'Sign in',loginP:'Enter the panel password.',loginB:'Sign in',wrong:'Wrong password',wait:'Too many tries. Wait a minute.',
   offline:'Controller unreachable',done:'Done'},
- tr:{remote:'Kumanda',channels:'Kanallar',kick:'Kick',display:'Ekran',ha:'Home Assistant',printer:'Yazıcı kamerası',security:'Güvenlik',system:'Sistem',settings:'Ayarlar',
+ tr:{remote:'Kumanda',channels:'Kanallar',kick:'Kick',display:'Ekran',ha:'Home Assistant',printer:'Yazıcı kamerası',security:'Güvenlik',system:'Sistem',settings:'Ayarlar',profiles:'Profiller',profTxt:'Herkesin kendi Kick hesabı, favorileri, ana ekranı ve bildirimleri olur. TV açılınca kimin izlediğini sorar.',addProfile:'Ekle',profName:'Yeni profil adı',active:'Aktif',use:'Geç',profDel:'{name} silinsin mi? Kick girişi ve ayarları da silinir.',profColor:'Rengi değiştir',
   back:'Geri',home:'Ana',mute:'Sessiz',open:'TV\'de aç',openPh:'Kick kanalı veya web adresi',openBtn:'Aç',liveNow:'Canlı yayınlar',nothing:'Şu an bir şey oynamıyor',
   homeScreen:'Ana ekran',noLive:'Takip ettiğin kimse yayında değil.',noKick:'Kimin yayında olduğunu görmek için Kick ile giriş yap.',viewers:'izleyici',
   tvOn:'Açık',tvOff:'Kapalı',turnOff:'TV kapat',turnOn:'TV aç',
@@ -335,14 +348,14 @@ const I = {
   loginT:'Giriş',loginP:'Panel şifresini gir.',loginB:'Giriş yap',wrong:'Şifre yanlış',wait:'Çok fazla deneme. Bir dakika bekle.',
   offline:'Controller\'a ulaşılamıyor',done:'Tamam'}
 };
-const SECTIONS=['remote','channels','kick','display','ha','printer','security','system'];
+const SECTIONS=['remote','channels','kick','profiles','display','ha','printer','security','system'];
 const ICONS={back:'M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3',up:'m6 15 6-6 6 6',down:'m6 9 6 6 6-6',left:'m15 6-6 6 6 6',right:'m9 6 6 6-6 6',
  home:'M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z',pip:'M3 5h18v14H3zM12 12h7v5h-7z',power:'M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0',
  remote:'M9 2h6a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM12 6.5v.01M10 11h4M10 15h4',
  channels:'M3 7h18v13H3zM8 3l4 4 4-4',kick:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM10 8.5v7l6-3.5z',
  settings:'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4'};
 const ic=(n,s=20)=>`<svg width=${s} height=${s} viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round aria-hidden=true><path d="${ICONS[n]}"/></svg>`;
-const TABS=['remote','channels','kick','more'],SUB=['display','ha','printer','security','system'];
+const TABS=['remote','channels','kick','more'],SUB=['profiles','display','ha','printer','security','system'];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>n>=1000?(n/1000).toFixed(1).replace('.0','')+(L==='tr'?'B':'K'):String(n??'');
@@ -431,6 +444,7 @@ function chRow(c,cur){
 function render(){
  const d=D,tv=d.tv||{},now=d.now||{},cur=now.channel,it=now.item;
  $('statusLine').textContent=[tv.on?t('tvOn'):t('tvOff'),tv.resolution,tv.output].filter(Boolean).join(' · ');
+ renderProfiles();
  $('now').innerHTML=cur?`<div class=im style="background-image:url('${esc(it&&it.thumb||'')}')"></div><div><span class=live>● ${L==='tr'?'CANLI':'LIVE'}</span><b>${esc(it?it.name:cur)}</b><span>${esc(it?it.category:'')}${it?' · '+fmt(it.viewers)+' '+t('viewers'):''}</span></div>`
   :`<div><b>${t(now.label==='home'||!now.label?'homeScreen':'nothing')}</b><span>${esc(now.label&&now.label!=='home'?now.label:'')}</span></div>`;
  $('powerLbl').textContent=t(tv.on?'turnOff':'turnOn');
@@ -519,6 +533,30 @@ $('fpickQ').addEventListener('keydown',e=>{if(e.key==='Enter'){const b=$('fpickL
 $('fpickL').addEventListener('click',e=>{const b=e.target.closest('[data-fav]');if(!b)return;
  renderFavs([...readFavs(),b.dataset.fav]);$('favEd').dataset.dirty=1;$('fpickQ').value='';renderFPick();$('fpickQ').focus();});
 $('favEd').addEventListener('click',e=>{if(e.target.dataset.favdel!==undefined){e.target.closest('.fav').remove();$('favEd').dataset.dirty=1;if(!$('fpick').classList.contains('hide'))renderFPick();}});
+const COLORS=['#16A34A','#2563EB','#DB2777','#EA580C','#7C3AED','#0891B2'];
+const pav=(p,attrs='')=>`<span class=pav style="background:${esc(p.color)}"${attrs}>${esc((p.name[0]||'?').toUpperCase())}</span>`;
+function renderProfiles(){
+ const ps=D.profiles||[],me=ps.find(p=>p.id===D.profile);
+ $('pchip').innerHTML=me?pav(me)+`<span>${esc(me.name)}</span>`:'';
+ if($('profList').contains(document.activeElement))return;   // don't clobber a name being typed
+ $('profList').innerHTML=ps.map(p=>`<div class=prof data-pid="${esc(p.id)}"><button type=button class=pav style="background:${esc(p.color)}" data-pcolor aria-label="${t('profColor')}">${esc((p.name[0]||'?').toUpperCase())}</button>
+  <input type=text maxlength=24 value="${esc(p.name)}" aria-label="${esc(p.name)}">
+  ${p.id===D.profile?`<span class=tag>${t('active')}</span>`:`<button class=bt data-puse>${t('use')}</button>`}
+  ${ps.length>1?`<button class=bt aria-label="${t('remove')}" data-pdel>×</button>`:''}</div>`).join('');}
+async function profCall(path,body){const r=await api(path,body);
+ if(!r.ok)say('m-profiles',false,t('invalid'));
+ else{if(path.endsWith('switch')||path.endsWith('delete')){   // another profile's settings are coming
+   ['ents','ntf','favEd'].forEach(id=>delete $(id).dataset.dirty);kickF=null;}
+  await load();}
+ return r;}
+$('profList').addEventListener('click',e=>{const row=e.target.closest('.prof');if(!row)return;const id=row.dataset.pid,p=D.profiles.find(x=>x.id===id);
+ if(e.target.closest('[data-puse]'))profCall('/api/profile/switch',{id}).then(r=>r.ok&&toast(p.name));
+ else if(e.target.closest('[data-pdel]')){if(confirm(t('profDel',{name:p.name})))profCall('/api/profile/delete',{id});}
+ else if(e.target.closest('[data-pcolor]'))profCall('/api/profile/save',{id,name:p.name,color:COLORS[(COLORS.indexOf(p.color)+1)%COLORS.length]});});
+$('profList').addEventListener('change',e=>{const row=e.target.closest('.prof');if(!row||e.target.tagName!=='INPUT')return;
+ const v=e.target.value.trim();if(v)profCall('/api/profile/save',{id:row.dataset.pid,name:v});});
+$('profAdd').onsubmit=e=>{e.preventDefault();const v=$('profName').value.trim();if(!v)return;
+ profCall('/api/profile/save',{name:v}).then(r=>{if(r.ok)$('profName').value='';});};
 let haEnts=null,haNtf=null,ntfErr='';
 async function loadNtf(){haNtf=[];ntfErr='';const r=await api('/api/ha/notify');
  if(r.ok)haNtf=r.targets;else ntfErr=r._status===400?'ntfNoHa':'ntfErr';renderNtf();}
