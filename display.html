@@ -128,7 +128,8 @@ function renderHint(){const h=t('hint');$('hint').innerHTML=`<span><span class=k
 function fit(){document.getElementById('stage').style.zoom=innerWidth/1920;}
 addEventListener('resize',fit);fit();
 
-let live=[],selCh=null,data={},lastKey=Date.now(),wakeUntil=0,bdLayer=0,bdUrl='';
+let live=[],selCh=null,data={},lastKey=Date.now(),wakeUntil=Date.now()+120000,   // page (re)load = TV just turned on or back from a stream: show home for 2 min, even at night
+   bdLayer=0,bdUrl='';
 let AUTO_IDLE=20000, AUTO_STEP=8000;     // from settings: start sliding after idle s, then every step s
 const pageStart=Math.floor(Date.now()/1000);
 let seenEvent=pageStart;
@@ -173,10 +174,10 @@ function renderTop(){
   $('sys').innerHTML=s?`<span>CPU <b class=g style="color:${col(s.cpu,75,90)}">${s.cpu}%</b></span><span>${t('temp')} <b class=g style="color:${col(s.temp,60,70)}">${s.temp}°C</b></span><span>RAM <b class=g style="color:${col(s.mem,75,90)}">${s.mem}%</b></span>`:'';
 }
 function tick(){
-  const d=new Date(), t=d.toLocaleTimeString(LOC(),{hour:'2-digit',minute:'2-digit'}),
+  const d=new Date(), tm=d.toLocaleTimeString(LOC(),{hour:'2-digit',minute:'2-digit'}),
         ds=d.toLocaleDateString(LOC(),{weekday:'long',day:'numeric',month:'long'});
-  $('clock').textContent=t; $('date').textContent=ds;
-  renderNight(t,ds);
+  $('clock').textContent=tm; $('date').textContent=ds;
+  renderNight(tm,ds);
 }
 // ---- night mode (C · Sade): clock only between night_start and night_end
 function inNight(){
@@ -185,11 +186,11 @@ function inNight(){
   const a=p(n.start), b=p(n.end);
   return a<=b ? m>=a&&m<b : m>=a||m<b;
 }
-function renderNight(t,ds){
+function renderNight(tm,ds){   // tm, not t: t() is the translator
   const on=inNight()&&Date.now()>wakeUntil&&!$('loading').classList.contains('on');
   $('night').classList.toggle('on',on);
   if(on){const w=data.weather;
-    $('night').innerHTML=`<div class="c g">${t}</div><div class=m><span>${ds.toLocaleUpperCase(LOC())}</span>${w?`<span>${w.temp}°</span>`:''}<span>${live.length} ${t('live')}</span></div>`;}
+    $('night').innerHTML=`<div class="c g">${tm}</div><div class=m><span>${ds.toLocaleUpperCase(LOC())}</span>${w?`<span>${w.temp}°</span>`:''}<span>${live.length} ${t('live')}</span></div>`;}
 }
 // ---- went-live toast
 let toastTimer;

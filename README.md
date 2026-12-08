@@ -7,6 +7,10 @@
 
 <p align="center"><em>A couch-first stream kiosk for Raspberry Pi.</em></p>
 
+<p align="center">
+  <a href="https://github.com/erenozkul/kanepe/releases/latest"><img src="https://img.shields.io/github/v/release/erenozkul/kanepe" alt="Latest release"></a>
+</p>
+
 Turn a Raspberry Pi behind your TV into a living-room screen for **Kick** live streams
 and your home dashboard, driven by the **TV's own remote** (HDMI-CEC) and a phone-friendly
 web panel.
