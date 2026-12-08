@@ -18,6 +18,7 @@ import os
 import re
 import shutil
 import socket
+import signal
 import subprocess
 import threading
 import time
@@ -308,19 +309,37 @@ def stop_mpv():
         pass
 
 
+_start_lock = threading.Lock()
+_player = {"proc": None, "channel": None, "t": 0.0}
+START_DEDUPE = 3.0   # s: a second request for the same channel (double tap) is ignored
+
+
 def start_mpv(channel):
-    stop_mpv()
-    set_display_mode(CFG.get("mode_video"))  # 1080p60 for smooth video
-    env = os.environ.copy()
-    env.setdefault("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
-    env.setdefault("WAYLAND_DISPLAY", "wayland-0")
-    subprocess.Popen(
-        ["bash", PLAY_KICK, channel],
-        env=env,
-        start_new_session=True,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
+    """Launch play_kick.sh, one at a time. Two launches close together used to both
+    survive (each script's pkill ran before the other had started streamlink),
+    leaving two players running."""
+    with _start_lock:
+        prev = _player["proc"]
+        if (channel == _player["channel"] and prev and prev.poll() is None
+                and time.monotonic() - _player["t"] < START_DEDUPE):
+            return
+        if prev and prev.poll() is None:
+            try:
+                os.killpg(prev.pid, signal.SIGTERM)   # its whole session: bash, streamlink, mpv
+            except OSError:
+                pass
+        stop_mpv()
+        set_display_mode(CFG.get("mode_video"))  # 1080p60 for smooth video
+        env = os.environ.copy()
+        env.setdefault("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+        env.setdefault("WAYLAND_DISPLAY", "wayland-0")
+        _player.update(channel=channel, t=time.monotonic(), proc=subprocess.Popen(
+            ["bash", PLAY_KICK, channel],
+            env=env,
+            start_new_session=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        ))
 
 
 def mpv_get(prop):
