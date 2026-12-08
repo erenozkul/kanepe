@@ -1,5 +1,5 @@
 <!doctype html><html lang=en><head><meta charset=utf-8>
-<meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="google" content="notranslate">
 <title>Kanepe</title>
 <link rel=manifest href="/static/manifest.webmanifest">
@@ -20,6 +20,11 @@
  --acc:#4ADE80;--accbg:#14361F;--bad:#F87171;--badbg:#3B1414;--live:#F87171;color-scheme:dark}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 "DM Sans",system-ui,-apple-system,sans-serif}
+html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+input,textarea,.keybox,.log{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+img{-webkit-user-drag:none}
+button:active,.tabs a:active,.mlist a:active{opacity:.6}
 button,input,select,textarea{font:inherit;color:inherit}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 .hide{display:none!important}
@@ -33,10 +38,10 @@ h1{font-size:28px;line-height:1.1;margin:0;letter-spacing:-.5px}
 .sub{color:var(--mut);font-size:14px;margin-top:2px}
 .lng{display:flex;border:1px solid var(--fg)}.lng button{border:0;background:none;padding:6px 10px;font-size:13px;font-weight:700;cursor:pointer;min-height:36px}
 .lng .on{background:var(--fg);color:var(--bg)}
-nav{display:flex;gap:22px;overflow-x:auto;scrollbar-width:none;max-width:1100px;margin:12px auto 0}
-nav::-webkit-scrollbar{display:none}
-nav a{flex:none;padding:6px 0 10px;color:var(--mut);text-decoration:none;font-size:15px;white-space:nowrap;border-bottom:2px solid transparent}
-nav a.on{color:var(--fg);font-weight:700;border-color:var(--fg)}
+#nav{display:flex;gap:22px;overflow-x:auto;scrollbar-width:none;max-width:1100px;margin:12px auto 0}
+#nav::-webkit-scrollbar{display:none}
+#nav a{flex:none;padding:6px 0 10px;color:var(--mut);text-decoration:none;font-size:15px;white-space:nowrap;border-bottom:2px solid transparent}
+#nav a.on{color:var(--fg);font-weight:700;border-color:var(--fg)}
 main{max-width:1100px;margin:0 auto;padding:20px 20px calc(env(safe-area-inset-bottom) + 40px)}
 section{display:none}section.on{display:block}
 .cols{display:grid;gap:28px}
@@ -115,6 +120,19 @@ pre.log{background:var(--card);border:1px solid var(--line);padding:10px;font-si
 .auth input{margin-bottom:10px}.auth .bt{width:100%}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 20px);transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;font-size:14px;font-weight:700;z-index:9;transition:opacity .2s}
 .toast.hide{display:block!important;opacity:0;pointer-events:none}
+.tabs,.backbar,#s-more{display:none}
+@media (max-width:899px){
+ #nav{display:none}header{padding-bottom:12px}
+ .tabs{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bg);border-top:1px solid var(--line);padding:0 0 env(safe-area-inset-bottom)}
+ .tabs a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 6px;min-height:56px;color:var(--mut);text-decoration:none;font-size:11px;font-weight:700}
+ .tabs a.on{color:var(--fg)}
+ main{padding-bottom:calc(env(safe-area-inset-bottom) + 96px)}
+ .toast{bottom:calc(env(safe-area-inset-bottom) + 76px)}
+ .backbar.on{display:inline-flex;align-items:center;gap:4px;margin:-6px 0 14px -4px;color:var(--mut);text-decoration:none;font-weight:700;font-size:15px;min-height:40px}
+ #s-more.on{display:block}
+ .mlist a{display:flex;align-items:center;justify-content:space-between;min-height:56px;border-bottom:1px solid var(--line);color:var(--fg);text-decoration:none;font-size:17px;font-weight:700}
+ .mlist a svg{color:var(--mut)}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 
@@ -131,6 +149,8 @@ pre.log{background:var(--card);border:1px solid var(--line);padding:10px;font-si
  <div class=lng role=group aria-label="Language"><button data-lang=tr>TR</button><button data-lang=en>EN</button></div></div>
  <nav id=nav></nav></header>
 <main>
+<a href="#more" class=backbar id=backBar></a>
+<section id=s-more><aside><h2 data-i18n=settings></h2></aside><nav class=mlist id=moreList aria-label="Settings"></nav></section>
 
 <section id=s-remote><div class=cols>
  <div>
@@ -247,13 +267,14 @@ pre.log{background:var(--card);border:1px solid var(--line);padding:10px;font-si
  </div>
 </div></section>
 
-</main></div>
+</main>
+<nav class=tabs id=tabs aria-label="Sections"></nav></div>
 <div class="toast hide" id=toast role=status aria-live=polite></div>
 
 <script>
 'use strict';
 const I = {
- en:{remote:'Remote',channels:'Channels',kick:'Kick',display:'Display',ha:'Home Assistant',printer:'Printer camera',security:'Security',system:'System',
+ en:{remote:'Remote',channels:'Channels',kick:'Kick',display:'Display',ha:'Home Assistant',printer:'Printer camera',security:'Security',system:'System',settings:'Settings',
   back:'Back',home:'Home',mute:'Mute',open:'Open on TV',openPh:'Kick channel or web address',openBtn:'Open',liveNow:'Live now',nothing:'Nothing is playing',
   homeScreen:'Home screen',noLive:'Nobody you follow is live.',noKick:'Sign in with Kick to see who is live.',viewers:'viewers',
   tvOn:'On',tvOff:'Off',turnOff:'TV off',turnOn:'TV on',
@@ -283,7 +304,7 @@ const I = {
   setupT:'Set a password',setupP:'First run: choose a panel password (8+ characters).',setupB:'Save and continue',pw2:'Repeat password',mismatch:'Passwords do not match',
   loginT:'Sign in',loginP:'Enter the panel password.',loginB:'Sign in',wrong:'Wrong password',wait:'Too many tries. Wait a minute.',
   offline:'Controller unreachable',done:'Done'},
- tr:{remote:'Kumanda',channels:'Kanallar',kick:'Kick',display:'Ekran',ha:'Home Assistant',printer:'Yazıcı kamerası',security:'Güvenlik',system:'Sistem',
+ tr:{remote:'Kumanda',channels:'Kanallar',kick:'Kick',display:'Ekran',ha:'Home Assistant',printer:'Yazıcı kamerası',security:'Güvenlik',system:'Sistem',settings:'Ayarlar',
   back:'Geri',home:'Ana',mute:'Sessiz',open:'TV\'de aç',openPh:'Kick kanalı veya web adresi',openBtn:'Aç',liveNow:'Canlı yayınlar',nothing:'Şu an bir şey oynamıyor',
   homeScreen:'Ana ekran',noLive:'Takip ettiğin kimse yayında değil.',noKick:'Kimin yayında olduğunu görmek için Kick ile giriş yap.',viewers:'izleyici',
   tvOn:'Açık',tvOff:'Kapalı',turnOff:'TV kapat',turnOn:'TV aç',
@@ -316,7 +337,12 @@ const I = {
 };
 const SECTIONS=['remote','channels','kick','display','ha','printer','security','system'];
 const ICONS={back:'M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3',up:'m6 15 6-6 6 6',down:'m6 9 6 6 6-6',left:'m15 6-6 6 6 6',right:'m9 6 6 6-6 6',
- home:'M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z',pip:'M3 5h18v14H3zM12 12h7v5h-7z',power:'M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0'};
+ home:'M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z',pip:'M3 5h18v14H3zM12 12h7v5h-7z',power:'M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0',
+ remote:'M9 2h6a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM12 6.5v.01M10 11h4M10 15h4',
+ channels:'M3 7h18v13H3zM8 3l4 4 4-4',kick:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM10 8.5v7l6-3.5z',
+ settings:'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4'};
+const ic=(n,s=20)=>`<svg width=${s} height=${s} viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round aria-hidden=true><path d="${ICONS[n]}"/></svg>`;
+const TABS=['remote','channels','kick','more'],SUB=['display','ha','printer','security','system'];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>n>=1000?(n/1000).toFixed(1).replace('.0','')+(L==='tr'?'B':'K'):String(n??'');
@@ -342,16 +368,26 @@ function applyLang(){
  document.querySelectorAll('[data-i18n-title]').forEach(e=>e.setAttribute('aria-label',t(e.dataset.i18nTitle)));
  document.querySelectorAll('.lng button').forEach(b=>b.classList.toggle('on',b.dataset.lang===L));
  $('nav').innerHTML=SECTIONS.map(s=>`<a href="#${s}" data-s="${s}">${esc(t(s))}</a>`).join('');
+ $('tabs').innerHTML=TABS.map(s=>`<a href="#${s}" data-s="${s}">${ic(s==='more'?'settings':s,24)}${esc(t(s==='more'?'settings':s))}</a>`).join('');
+ $('moreList').innerHTML=SUB.map(s=>`<a href="#${s}">${esc(t(s))}${ic('right')}</a>`).join('');
+ $('backBar').innerHTML=ic('left')+esc(t('settings'));
  route();if(D)render();
 }
-document.querySelectorAll('[data-ic]').forEach(e=>{const s=e.dataset.s||20;e.outerHTML=`<svg width=${s} height=${s} viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round aria-hidden=true><path d="${ICONS[e.dataset.ic]}"/></svg>`;});
+document.querySelectorAll('[data-ic]').forEach(e=>e.outerHTML=ic(e.dataset.ic,e.dataset.s||20));
 
 /* ---------- routing ---------- */
+const PHONE=matchMedia('(max-width:899px)');
+PHONE.addEventListener('change',()=>route());
 function route(){
- const s=SECTIONS.includes(location.hash.slice(1))?location.hash.slice(1):'remote';
- SECTIONS.forEach(x=>$('s-'+x).classList.toggle('on',x===s));
- document.querySelectorAll('nav a').forEach(a=>{a.classList.toggle('on',a.dataset.s===s);if(a.dataset.s===s)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
- const on=document.querySelector('nav a.on');if(on)on.scrollIntoView({inline:'nearest',block:'nearest'});
+ const h=location.hash.slice(1);
+ let s=SECTIONS.includes(h)||h==='more'?h:'remote';
+ if(s==='more'&&!PHONE.matches)s='display';   // no "Settings" list on wide screens
+ [...SECTIONS,'more'].forEach(x=>$('s-'+x).classList.toggle('on',x===s));
+ $('backBar').classList.toggle('on',SUB.includes(s));
+ const tab=SUB.includes(s)?'more':s;
+ $('tabs').querySelectorAll('a').forEach(a=>{a.classList.toggle('on',a.dataset.s===tab);if(a.dataset.s===tab)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
+ document.querySelectorAll('#nav a').forEach(a=>{a.classList.toggle('on',a.dataset.s===s);if(a.dataset.s===s)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
+ scrollTo(0,0);const on=document.querySelector('#nav a.on');if(on)on.scrollIntoView({inline:'nearest',block:'nearest'});
  if(s==='kick')kickPoll();
 }
 addEventListener('hashchange',route);
