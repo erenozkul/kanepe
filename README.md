@@ -8,7 +8,7 @@
 <p align="center"><em>A couch-first stream kiosk for Raspberry Pi.</em></p>
 
 <p align="center">
-  <a href="https://github.com/erenozkul/kanepe/releases/latest"><img src="https://badgen.net/github/release/erenozkul/kanepe" alt="Latest release"></a>
+  <a href="https://github.com/erenozkul/kanepe/releases/latest"><img src="https://badgen.net/github/tag/erenozkul/kanepe?label=release" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://badgen.net/github/license/erenozkul/kanepe" alt="License: MIT"></a>
 </p>
 
