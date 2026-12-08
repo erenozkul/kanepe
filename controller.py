@@ -74,6 +74,7 @@ DEFAULTS = {
     "auto_slide_idle": 20,            # /display: seconds idle before channels slide
     "auto_slide_step": 8,             # … and seconds between slides
     "notify_live": True,              # "X went live" toast on the TV
+    "notify_print": True,             # "print finished/failed" on the TV + Home Assistant
     "quality": "auto",                # stream quality: "auto" (best) or e.g. "720p60"
     # Home Assistant notify targets for Pi health alerts ("persistent_notification"
     # = HA sidebar; "mobile_app_<phone>" = phone push).
@@ -151,6 +152,9 @@ STRINGS = {
         "viewers": "{n} viewers", "list_empty": "Nobody you follow is live right now",
         "list_head": "LIVE NOW · {n}", "watching": "WATCHING",
         "list_hint": "▲ ▼ select     OK switch     BACK close", "went_live": "{name} is live",
+        "print_complete": "Print finished", "print_error": "Print failed",
+        "print_cancelled": "Print cancelled", "took": "took {d}",
+        "dur_h": "{h} h {m} min", "dur_m": "{m} min",
         "ha_test": "Test notification from Kanepe.",
         "alert_temp": "The Pi is running hot: {t}°C. Check its ventilation.",
         "alert_drops": "The stream stopped by itself {n} times in 15 minutes "
@@ -162,6 +166,9 @@ STRINGS = {
         "viewers": "{n} izleyici", "list_empty": "Takip ettiğin kimse şu an yayında değil",
         "list_head": "CANLI YAYINLAR · {n}", "watching": "İZLENİYOR",
         "list_hint": "▲ ▼ seç     OK geç     GERİ kapat", "went_live": "{name} yayına başladı",
+        "print_complete": "Baskı bitti", "print_error": "Baskı durdu",
+        "print_cancelled": "Baskı iptal edildi", "took": "{d} sürdü",
+        "dur_h": "{h} sa {m} dk", "dur_m": "{m} dk",
         "ha_test": "Kanepe'den test bildirimi.",
         "alert_temp": "Pi çok ısındı: {t}°C. Havalandırmayı kontrol et.",
         "alert_drops": "Yayın son 15 dakikada {n} kez kendiliğinden kapandı "
@@ -723,6 +730,32 @@ def notify_went_live(c):
               _t(_cut(c.get("category"), 40), 11, GRAY)], 8000, an=9)
 
 
+def _dur(sec):
+    m = round((sec or 0) / 60)
+    return T("dur_h", h=m // 60, m=m % 60) if m >= 60 else T("dur_m", m=m)
+
+
+def notify_print_done(ps):
+    """A print ended: toast on the TV (home screen or over the stream) and a
+    message to the Home Assistant notify targets."""
+    if not CFG.get("notify_print", True):
+        return
+    state = ps.get("state")
+    name = re.sub(r"\.gcode$", "", os.path.basename(ps.get("filename") or ""), flags=re.I)
+    head = T("print_" + state)
+    sub = " · ".join(x for x in (name, T("took", d=_dur(ps.get("elapsed"))) if state == "complete" else "") if x)
+    with _home_lock:   # the /display page shows events as toasts
+        _home_data["events"].append({"ts": int(time.time()), "kind": "print", "state": state,
+                                     "t1": head, "t2": sub})
+        del _home_data["events"][:-10]
+    if mpv_running() and not _ov["open"] and not pip_running():   # the PiP card says it itself
+        ok = state == "complete"
+        _osd_ass([_t("✓ " if ok else "✕ ", 16, "&H5EC522&" if ok else RED, FONT_H, 1)
+                  + _t(head, 16, WHITE, FONT_H, 1), _t(_cut(sub, 44), 11, GRAY)], 10000, an=9)
+    threading.Thread(target=ha_notify, args=(f"print:{time.time()}", f"{head}: {sub}" if sub else head),
+                     daemon=True).start()
+
+
 # ---------------------------------------------------------------------------
 # CDP navigation layer
 # ---------------------------------------------------------------------------
@@ -1274,7 +1307,7 @@ SETTINGS = {
     "home_url": _url,
     "night_enabled": _bool, "night_start": _hhmm, "night_end": _hhmm,
     "auto_slide_idle": _int(5, 600), "auto_slide_step": _int(3, 120),
-    "notify_live": _bool,
+    "notify_live": _bool, "notify_print": _bool,
     "quality": _quality,
     "favorites": _list(r"[A-Za-z0-9_\-]{1,40}"),
     "ha_url": _url, "ha_token": lambda v: str(v or "").strip()[:800],
@@ -2081,6 +2114,7 @@ def _printer_poller():
             active = _print_active(ps)
             if was_active and ps and ps.get("state") in ("complete", "cancelled", "error"):
                 _pip_done_until = time.time() + PIP_DONE_SECS   # show how it ended
+                notify_print_done(ps)
             if ps is not None:
                 was_active = active
             _reconcile_pip(active)

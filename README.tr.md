@@ -33,6 +33,7 @@ bir web paneliyle yönetirsin.
 - **Yazıcı kamerası** resim içinde resim (PiP) olarak, Klipper/Moonraker yazıcı baskı yaparken
   görünür. İlerlemeyi, kalan süreyi, katmanı ve sıcaklıkları gösterir; baskının nasıl
   bittiğini de söyler.
+  Baskı bitince TV'de ve Home Assistant'ta bildirim alırsın.
 - **Web paneli** (telefonuna uygulama olarak kurulabilir): kumanda, kanallar, Kick girişi,
   ayarlar, Home Assistant, güvenlik, loglar. Favoriler, ana ekran sensörleri ve bildirim
   hedefleri listeden seçilir, elle yazılmaz. İngilizce ve Türkçe.

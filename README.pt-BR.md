@@ -31,6 +31,7 @@ um painel web que funciona bem no celular.
   inicial e notificações. A TV pergunta "Who's watching?" (quem está assistindo?) quando liga.
 - **Câmera da impressora** em picture-in-picture enquanto uma impressora Klipper/Moonraker está imprimindo,
   com progresso, tempo restante, camada e temperaturas. Mostra também como a impressão terminou.
+  Quando uma impressão termina, você recebe um aviso na TV e no Home Assistant.
 - **Painel web** (instalável como app no celular): controle remoto, canais, login na Kick,
   configurações, Home Assistant, segurança, logs. Favoritos, sensores da tela inicial e destinos de
   notificação são escolhidos em listas, sem digitar. Em inglês e turco.

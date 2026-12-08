@@ -31,6 +31,7 @@ handyfreundlichen Web-Panel.
   Startbildschirm und Benachrichtigungen. Der Fernseher fragt beim Einschalten "Who's watching?" (Wer schaut?).
 - **Drucker-Kamera** als Bild-in-Bild, solange ein Klipper/Moonraker-Drucker druckt,
   mit Fortschritt, Restzeit, Schicht und Temperaturen. Am Ende zeigt sie, wie der Druck ausgegangen ist.
+  Ist ein Druck fertig, bekommst du eine Meldung auf dem TV und in Home Assistant.
 - **Web-Panel** (auf dem Handy als App installierbar): Fernbedienung, Kanäle, Kick-Anmeldung,
   Einstellungen, Home Assistant, Sicherheit, Logs. Favoriten, Sensoren für den Startbildschirm und Notify-Ziele
   wählst du aus Listen aus, du musst nichts tippen. Englisch und Türkisch.

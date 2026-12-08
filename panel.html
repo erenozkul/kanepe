@@ -256,6 +256,7 @@ pre.log{background:var(--card);border:1px solid var(--line);padding:10px;font-si
  <div>
   <div class=fr><label for=f-printer_host><b data-i18n=printerHost></b><span>Moonraker / Klipper</span></label><input id=f-printer_host type=text autocapitalize=off data-f=printer_host placeholder="192.168.1.50"></div>
   <div class=fr><label for=f-pip_enabled><b data-i18n=pipOn></b><span data-i18n=pipOnTxt></span></label><label class=sw><input type=checkbox id=f-pip_enabled data-f=pip_enabled><i></i></label></div>
+  <div class=fr><label for=f-notify_print><b data-i18n=notifyPrint></b><span data-i18n=notifyPrintTxt></span></label><label class=sw><input type=checkbox id=f-notify_print data-f=notify_print><i></i></label></div>
   <p><button class="bt p" data-save=printer data-i18n=save></button></p><div class=msg id=m-printer></div>
  </div>
 </div></section>
@@ -308,7 +309,7 @@ const I = {
   haTxt:'Sensors on the home screen and health alerts (Pi too hot, stream keeps dropping, remote service down).',haUrl:'Address',haToken:'Long-lived token',haTokenTxt:'Leave blank to keep the current one',tokenSet:'•••••••• (set)',
   haNotify:'Notify targets',haNotifyTxt:'Where Pi health alerts go',ntfHa:'Home Assistant notifications',ntfPhone:'Phone app',ntfNoHa:'Save the address and token to list your phones',ntfErr:'Could not reach Home Assistant; showing saved targets',haEnt:'Home screen sensors',haEntTxt:'Pick from Home Assistant; rename as you like',add:'Add',remove:'Remove',addSensor:'+ Add sensor',pickPh:'Search sensors…',pickNone:'No matching sensors',pickNoHa:'Save the address and token first',pickErr:'Could not reach Home Assistant',typeNormal:'Value',typeAir:'Air quality (PM2.5)',loadingShort:'Loading…',
   haTest:'Send test',haSent:'Sent to {n} target(s)',haNone:'Nothing sent: check the address, token and targets',
-  printerTxt:'Shows the 3D printer webcam over a stream while it prints. Leave the host empty to turn it off.',printerHost:'Printer host',pipOn:'Picture-in-picture',pipOnTxt:'Long-press OK on the remote toggles it',
+  printerTxt:'Shows the 3D printer webcam over a stream while it prints. Leave the host empty to turn it off.',printerHost:'Printer host',notifyPrint:'Print finished alert',notifyPrintTxt:'On the TV and to your Home Assistant notify targets',pipOn:'Picture-in-picture',pipOnTxt:'Long-press OK on the remote toggles it',
   securityTxt:'The panel asks for a password. Automations (Home Assistant rest_command) use the API key instead. Services on the Pi itself need neither.',
   password:'Panel password',pwCur:'Current password',pwNew:'New password (8+ characters)',change:'Change',pwDone:'Password changed. Other devices were signed out.',pwWrong:'Current password is wrong',pwShort:'At least 8 characters',
   changed:'Changed {d}',apiKey:'API key',newKey:'New key',noKey:'No key yet',keyCopy:'Copied',copy:'Copy',keyOnce:'Shown only now. The old key stops working.',
@@ -338,7 +339,7 @@ const I = {
   haTxt:'Ana ekrandaki sensörler ve sağlık uyarıları (Pi ısındı, yayın kopuyor, kumanda servisi durdu).',haUrl:'Adres',haToken:'Uzun ömürlü token',haTokenTxt:'Değiştirmeyeceksen boş bırak',tokenSet:'•••••••• (ayarlı)',
   haNotify:'Bildirim hedefleri',haNotifyTxt:'Pi sağlık uyarılarının gideceği yerler',ntfHa:'Home Assistant bildirimleri',ntfPhone:'Telefon uygulaması',ntfNoHa:'Telefonlarını listelemek için adresi ve token\'ı kaydet',ntfErr:'Home Assistant\'a ulaşılamadı; kayıtlı hedefler gösteriliyor',haEnt:'Ana ekran sensörleri',haEntTxt:'Home Assistant\'tan seç; adını istediğin gibi değiştir',add:'Ekle',remove:'Sil',addSensor:'+ Sensör ekle',pickPh:'Sensör ara…',pickNone:'Eşleşen sensör yok',pickNoHa:'Önce adresi ve token\'ı kaydet',pickErr:'Home Assistant\'a ulaşılamadı',typeNormal:'Değer',typeAir:'Hava kalitesi (PM2.5)',loadingShort:'Yükleniyor…',
   haTest:'Test gönder',haSent:'{n} hedefe gönderildi',haNone:'Gönderilemedi: adres, token ve hedefleri kontrol et',
-  printerTxt:'Yazıcı baskıdayken web kamerasını yayının üstünde gösterir. Kapatmak için adresi boş bırak.',printerHost:'Yazıcı adresi',pipOn:'Resim içinde resim',pipOnTxt:'Kumandada OK\'ye uzun basınca açılıp kapanır',
+  printerTxt:'Yazıcı baskıdayken web kamerasını yayının üstünde gösterir. Kapatmak için adresi boş bırak.',printerHost:'Yazıcı adresi',notifyPrint:'Baskı bitti bildirimi',notifyPrintTxt:'TV\'de ve Home Assistant bildirim hedeflerine',pipOn:'Resim içinde resim',pipOnTxt:'Kumandada OK\'ye uzun basınca açılıp kapanır',
   securityTxt:'Panel şifre ister. Otomasyonlar (Home Assistant rest_command) bunun yerine API anahtarı kullanır. Pi\'nin kendi servisleri ikisinden de muaf.',
   password:'Panel şifresi',pwCur:'Mevcut şifre',pwNew:'Yeni şifre (en az 8 karakter)',change:'Değiştir',pwDone:'Şifre değişti. Diğer cihazların oturumu kapatıldı.',pwWrong:'Mevcut şifre yanlış',pwShort:'En az 8 karakter',
   changed:'Son değişiklik: {d}',apiKey:'API anahtarı',newKey:'Yeni anahtar',noKey:'Henüz anahtar yok',keyCopy:'Kopyalandı',copy:'Kopyala',keyOnce:'Sadece şimdi gösterilir. Eski anahtar artık çalışmaz.',
@@ -499,7 +500,7 @@ $('openForm').onsubmit=e=>{e.preventDefault();const v=$('openIn').value.trim();i
 /* ---------- settings ---------- */
 document.querySelectorAll('[data-f]').forEach(e=>e.addEventListener('input',()=>e.dataset.dirty=1));
 const GROUPS={display:['lang','home_url','night_enabled','night_start','night_end','auto_slide_idle','auto_slide_step','notify_live'],
- ha:['ha_url','ha_token','ha_notify','ha_entities'],printer:['printer_host','pip_enabled'],favorites:['favorites']};
+ ha:['ha_url','ha_token','ha_notify','ha_entities'],printer:['printer_host','pip_enabled','notify_print'],favorites:['favorites']};
 async function save(group){
  const body={};
  for(const k of GROUPS[group]){

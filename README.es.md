@@ -35,6 +35,7 @@ directos de **Kick** y el panel de tu casa. Lo controlas con el **mando de la pr
 - **Cámara de la impresora** en imagen en imagen mientras una impresora Klipper/Moonraker
   está imprimiendo. Muestra el progreso, el tiempo restante, la capa y las temperaturas.
   También te dice cómo terminó la impresión.
+  Cuando una impresión termina, recibes un aviso en la TV y en Home Assistant.
 - **Panel web** (se puede instalar como app en el móvil): mando, canales, inicio de sesión
   en Kick, ajustes, Home Assistant, seguridad y registros. Los favoritos, los sensores de
   la pantalla de inicio y los destinos de notificación se eligen de listas, no se

@@ -205,7 +205,9 @@ function renderNight(tm,ds){   // tm, not t: t() is the translator
 // ---- went-live toast
 let toastTimer;
 function showToast(e){
-  $('toast').innerHTML=`${avatar(e)}<div><div class="t1 g">${esc(nm(e))} ${t('wentLive')}</div><div class=t2>${esc(e.category)}</div></div>`;
+  if(e.kind==='print'){const ok=e.state==='complete';
+    $('toast').innerHTML=`<span class="av av-fb" style="background:${ok?'#16A34A':'var(--accent)'};color:#fff">${ok?'✓':'✕'}</span><div><div class="t1 g">${esc(e.t1)}</div><div class=t2>${esc(e.t2)}</div></div>`;}
+  else $('toast').innerHTML=`${avatar(e)}<div><div class="t1 g">${esc(nm(e))} ${t('wentLive')}</div><div class=t2>${esc(e.category)}</div></div>`;
   $('toast').classList.add('on'); clearTimeout(toastTimer);
   toastTimer=setTimeout(()=>$('toast').classList.remove('on'),8000);
 }
@@ -234,7 +236,7 @@ async function load(){
     if(S[data.lang]&&data.lang!==L){L=data.lang;document.documentElement.lang=L;tick();}
     if(data.auto_slide){AUTO_IDLE=data.auto_slide.idle*1000;AUTO_STEP=data.auto_slide.step*1000;}
     renderHint(); renderTop(); renderHero(); renderWho();
-    (data.events||[]).filter(e=>e.ts>seenEvent).forEach(e=>{seenEvent=e.ts;if(data.notify_live!==false)showToast(e);});
+    (data.events||[]).filter(e=>e.ts>seenEvent).forEach(e=>{seenEvent=e.ts;if(e.kind==='print'||data.notify_live!==false)showToast(e);});
   }catch(e){}
 }
 // ---- "Who's watching?": shown after boot / TV on when there are several profiles

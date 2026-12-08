@@ -33,6 +33,7 @@ panneau web pensé pour le téléphone.
 - **Caméra de l'imprimante** en incrustation (PiP) pendant qu'une imprimante Klipper/Moonraker imprime,
   avec la progression, le temps restant, la couche et les températures ; elle montre aussi comment
   l'impression s'est terminée.
+  À la fin d'une impression, tu reçois une alerte sur la TV et dans Home Assistant.
 - **Panneau web** (installable comme une appli sur ton téléphone) : télécommande, chaînes, connexion
   à Kick, réglages, Home Assistant, sécurité, journaux. Les favoris, les capteurs de l'écran d'accueil
   et les cibles de notification se choisissent dans des listes, sans rien taper. Disponible en anglais
