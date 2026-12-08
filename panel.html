@@ -81,6 +81,8 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .now .im{width:112px;height:63px;background:var(--line) center/cover;flex:none}
 .now>div:last-child{min-width:0}.now b,.now span:not(.live){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .now b{font-size:17px}.now span{font-size:13px;color:var(--mut)}
+.qrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:12px}.qrow small{font-size:13px;color:var(--mut);margin-right:4px}
+.qrow .bt{min-height:36px;padding:0 12px;font-size:13px}
 .live{color:var(--live);font-weight:700;font-size:11px;letter-spacing:1px}
 .rem{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);margin-top:16px;max-width:420px}
 .rem button{background:var(--bg);height:68px;border:0;display:flex;align-items:center;justify-content:center;gap:6px;font-size:14px;font-weight:700;cursor:pointer;touch-action:manipulation}
@@ -161,6 +163,7 @@ pre.log{background:var(--card);border:1px solid var(--line);padding:10px;font-si
 <section id=s-remote><div class=cols>
  <div>
   <div class=now id=now></div>
+  <div class="qrow hide" id=qrow></div>
   <div class=rem>
    <button data-key=back data-i18n-title=back><span data-ic=back></span><span data-i18n=back></span></button>
    <button data-key=up aria-label="Up"><span data-ic=up data-s=26></span></button>
@@ -289,7 +292,7 @@ pre.log{background:var(--card);border:1px solid var(--line);padding:10px;font-si
 const I = {
  en:{remote:'Remote',channels:'Channels',kick:'Kick',display:'Display',ha:'Home Assistant',printer:'Printer camera',security:'Security',system:'System',settings:'Settings',profiles:'Profiles',profTxt:'Everyone gets their own Kick account, favourites, home screen and notifications. The TV asks who is watching when it turns on.',addProfile:'Add',profName:'New profile name',active:'Active',use:'Switch',profDel:'Delete {name}? Its Kick sign-in and settings are removed.',profColor:'Change colour',
   back:'Back',home:'Home',mute:'Mute',open:'Open on TV',openPh:'Kick channel or web address',openBtn:'Open',liveNow:'Live now',nothing:'Nothing is playing',
-  homeScreen:'Home screen',noLive:'Nobody you follow is live.',noKick:'Sign in with Kick to see who is live.',viewers:'viewers',
+  homeScreen:'Home screen',noLive:'Nobody you follow is live.',noKick:'Sign in with Kick to see who is live.',viewers:'viewers',quality:'Quality',qAuto:'Auto',
   tvOn:'On',tvOff:'Off',turnOff:'TV off',turnOn:'TV on',
   channelsTxt:'Favourites are always one tap away, live or not.',favs:'Favourites',favEdit:'Edit favourites',favEditTxt:'Pick from channels you follow on Kick, or type any channel name',addChannel:'+ Add channel',fpickPh:'Search or type a channel…',fpickAdd:'Add',fpickNoKick:'Sign in to Kick to list the channels you follow',fpickErr:'Could not reach Kick',liveTag:'live',noFavs:'No favourites yet.',
   kickTxt:'The followed-channels list needs your Kick session. Sign in on the Pi below; the session stays on the Pi.',
@@ -319,7 +322,7 @@ const I = {
   offline:'Controller unreachable',done:'Done'},
  tr:{remote:'Kumanda',channels:'Kanallar',kick:'Kick',display:'Ekran',ha:'Home Assistant',printer:'Yazıcı kamerası',security:'Güvenlik',system:'Sistem',settings:'Ayarlar',profiles:'Profiller',profTxt:'Herkesin kendi Kick hesabı, favorileri, ana ekranı ve bildirimleri olur. TV açılınca kimin izlediğini sorar.',addProfile:'Ekle',profName:'Yeni profil adı',active:'Aktif',use:'Geç',profDel:'{name} silinsin mi? Kick girişi ve ayarları da silinir.',profColor:'Rengi değiştir',
   back:'Geri',home:'Ana',mute:'Sessiz',open:'TV\'de aç',openPh:'Kick kanalı veya web adresi',openBtn:'Aç',liveNow:'Canlı yayınlar',nothing:'Şu an bir şey oynamıyor',
-  homeScreen:'Ana ekran',noLive:'Takip ettiğin kimse yayında değil.',noKick:'Kimin yayında olduğunu görmek için Kick ile giriş yap.',viewers:'izleyici',
+  homeScreen:'Ana ekran',noLive:'Takip ettiğin kimse yayında değil.',noKick:'Kimin yayında olduğunu görmek için Kick ile giriş yap.',viewers:'izleyici',quality:'Kalite',qAuto:'Otomatik',
   tvOn:'Açık',tvOff:'Kapalı',turnOff:'TV kapat',turnOn:'TV aç',
   channelsTxt:'Favoriler, yayında olsun olmasın tek dokunuşla açılır.',favs:'Favoriler',favEdit:'Favorileri düzenle',favEditTxt:'Kick\'te takip ettiklerinden seç ya da herhangi bir kanal adı yaz',addChannel:'+ Kanal ekle',fpickPh:'Kanal ara ya da yaz…',fpickAdd:'Ekle',fpickNoKick:'Takip ettiğin kanalları görmek için Kick\'e giriş yap',fpickErr:'Kick\'e ulaşılamadı',liveTag:'yayında',noFavs:'Henüz favori yok.',
   kickTxt:'Takip ettiğin kanalların listesi Kick oturumuna ihtiyaç duyar. Aşağıda Pi üzerinde giriş yap; oturum Pi\'de kalır.',
@@ -447,6 +450,9 @@ function render(){
  renderProfiles();
  $('now').innerHTML=cur?`<div class=im style="background-image:url('${esc(it&&it.thumb||'')}')"></div><div><span class=live>● ${L==='tr'?'CANLI':'LIVE'}</span><b>${esc(it?it.name:cur)}</b><span>${esc(it?it.category:'')}${it?' · '+fmt(it.viewers)+' '+t('viewers'):''}</span></div>`
   :`<div><b>${t(now.label==='home'||!now.label?'homeScreen':'nothing')}</b><span>${esc(now.label&&now.label!=='home'?now.label:'')}</span></div>`;
+ const q=d.quality||{},qo=q.options||[];
+ $('qrow').classList.toggle('hide',!(cur&&qo.length));
+ $('qrow').innerHTML=`<small>${t('quality')}</small>`+['auto',...qo].map(o=>`<button class="bt${o===q.pref?' p':''}" data-q="${esc(o)}">${o==='auto'?t('qAuto')+(q.current?' · '+esc(q.current):''):esc(o)}</button>`).join('');
  $('powerLbl').textContent=t(tv.on?'turnOff':'turnOn');
  const v=tv.volume;$('volBar').style.width=(v?Math.min(100,v.level):0)+'%';$('volTxt').textContent=v?(v.muted?'×':v.level+'%'):'–';
  const live=d.live||[],noKick=!d.kick.logged_in;
@@ -485,6 +491,8 @@ document.querySelector('[data-act=pip]').onclick=()=>api('/pip_toggle',{}).then(
 document.querySelector('[data-act=power]').onclick=()=>api('/api/tv',{action:D&&D.tv.on?'off':'on'}).then(r=>{toast(t('done'));setTimeout(load,3000);});
 document.querySelectorAll('[data-tv]').forEach(b=>b.onclick=()=>api('/api/tv',{action:b.dataset.tv}).then(r=>{if(D&&r.volume){D.tv.volume=r.volume;render();}}));
 document.addEventListener('click',e=>{const o=e.target.closest('[data-open]');if(o){api('/open_kick',{channel:o.dataset.open}).then(()=>{toast('▶ '+o.dataset.open);setTimeout(load,1500);});}});
+$('qrow').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;
+ api('/api/quality',{quality:b.dataset.q}).then(()=>{toast(t('quality')+': '+b.textContent);setTimeout(load,2500);});};
 $('openForm').onsubmit=e=>{e.preventDefault();const v=$('openIn').value.trim();if(!v)return;
  const isUrl=/[./:]/.test(v);api(isUrl?'/open_url':'/open_kick',isUrl?{url:v}:{channel:v}).then(()=>{toast('▶ '+v);$('openIn').value='';setTimeout(load,1500);});};
 

@@ -73,6 +73,7 @@ DEFAULTS = {
     "auto_slide_idle": 20,            # /display: seconds idle before channels slide
     "auto_slide_step": 8,             # … and seconds between slides
     "notify_live": True,              # "X went live" toast on the TV
+    "quality": "auto",                # stream quality: "auto" (best) or e.g. "720p60"
     # Home Assistant notify targets for Pi health alerts ("persistent_notification"
     # = HA sidebar; "mobile_app_<phone>" = phone push).
     "ha_notify": ["persistent_notification"],
@@ -309,19 +310,67 @@ def stop_mpv():
         pass
 
 
+_sl, _sl_lock = None, threading.Lock()
+
+
+def _streamlink():
+    """One Streamlink session for the controller's lifetime: starting streamlink
+    afresh for every stream cost ~3 s of Python start-up; a warm session finds the
+    stream in ~0.5 s. False if the library isn't installed (play_kick.sh falls back)."""
+    global _sl
+    with _sl_lock:
+        if _sl is None:
+            try:
+                from streamlink import Streamlink
+                _sl = Streamlink()
+            except Exception:  # noqa: BLE001
+                _sl = False
+    return _sl
+
+
+def _qkey(name):
+    m = re.fullmatch(r"(\d+)p(\d+)?", name or "")
+    return (int(m[1]), int(m[2] or 30)) if m else (0, 0)
+
+
+def resolve_stream(channel, quality=None):
+    """(HLS URL, chosen quality, available qualities best first) for the channel;
+    (None, None, []) if offline or unknown. quality "auto" = best; a quality the
+    channel lacks falls back to the best one below it."""
+    sl = _streamlink()
+    if not sl:
+        return None, None, []
+    try:
+        streams = sl.streams(f"https://kick.com/{channel}")
+    except Exception:  # noqa: BLE001
+        return None, None, []
+    names = sorted((n for n in streams if _qkey(n) != (0, 0)), key=_qkey, reverse=True)
+    want = quality or CFG.get("quality") or "auto"
+    if want in streams and want not in ("best", "worst"):
+        chosen = want
+    elif names and want != "auto":
+        lower = [n for n in names if _qkey(n) <= _qkey(want)]
+        chosen = lower[0] if lower else names[-1]
+    else:
+        chosen = names[0] if names else ("best" if "best" in streams else None)
+    if not chosen:
+        return None, None, names
+    return getattr(streams[chosen], "url", None), chosen, names
+
+
 _start_lock = threading.Lock()
-_player = {"proc": None, "channel": None, "t": 0.0}
+_player = {"proc": None, "channel": None, "t": 0.0, "want": None, "quality": None, "qualities": []}
 START_DEDUPE = 3.0   # s: a second request for the same channel (double tap) is ignored
 
 
-def start_mpv(channel):
+def start_mpv(channel, quality=None):
     """Launch play_kick.sh, one at a time. Two launches close together used to both
     survive (each script's pkill ran before the other had started streamlink),
     leaving two players running."""
     with _start_lock:
         prev = _player["proc"]
-        if (channel == _player["channel"] and prev and prev.poll() is None
-                and time.monotonic() - _player["t"] < START_DEDUPE):
+        if (channel == _player["channel"] and quality == _player["want"] and prev
+                and prev.poll() is None and time.monotonic() - _player["t"] < START_DEDUPE):
             return
         if prev and prev.poll() is None:
             try:
@@ -329,12 +378,14 @@ def start_mpv(channel):
             except OSError:
                 pass
         stop_mpv()
+        url, chosen, names = resolve_stream(channel, quality)   # no URL -> play_kick.sh runs streamlink itself
         set_display_mode(CFG.get("mode_video"))  # 1080p60 for smooth video
         env = os.environ.copy()
         env.setdefault("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
         env.setdefault("WAYLAND_DISPLAY", "wayland-0")
-        _player.update(channel=channel, t=time.monotonic(), proc=subprocess.Popen(
-            ["bash", PLAY_KICK, channel],
+        _player.update(channel=channel, want=quality, quality=chosen, qualities=names,
+                       t=time.monotonic(), proc=subprocess.Popen(
+            ["bash", PLAY_KICK, channel] + ([url] if url else []),
             env=env,
             start_new_session=True,
             stdout=subprocess.DEVNULL,
@@ -413,26 +464,44 @@ def find_live(channel):
     return None
 
 
+INFO_SECS = 5
+_info = {"until": 0.0, "n": 0}   # now-playing card on the strip window
+
+
 def show_channel_info(item):
-    """Plain text info bar (mpv show-text) once the stream starts:
-    channel + viewers, with title/category on a second line."""
+    """Now-playing card once the stream's video is up: on the strip window (same
+    design as the channel list), else as an mpv OSD block."""
     if not item:
         return
+    _info["n"] += 1
+    n = _info["n"]
 
     def _do():
         for _ in range(24):  # wait up to ~12s for mpv + video
             if os.path.exists(MPV_SOCK) and isinstance(mpv_get("width"), int):
                 break
             time.sleep(0.5)
-        time.sleep(0.6)
-        line = item.get("channel", "")
-        v = fmt_viewers(item.get("viewers"))
-        if v:
-            line += "    " + T("viewers", n=v)
-        sub = " · ".join(x for x in (item.get("title"), item.get("category")) if x)
-        if sub:
-            line += "\n" + sub
-        mpv_command(["show-text", line, 5000])
+        if n != _info["n"] or _ov["open"]:
+            return   # another stream started meanwhile, or the list is up
+        card = dict(item, quality=_player.get("quality") if _player.get("channel") == item.get("channel") else None)
+        with _ov_lock:
+            shown = (shutil.which("wlrctl") is not None
+                     and cdp_eval("window.render&&render(%s)" % json.dumps(
+                         {"mode": "now", "item": card, "lang": lang()}), timeout=3, port=STRIP_PORT) is True
+                     and _strip_window("focus"))
+            if shown:
+                _info["until"] = time.time() + INFO_SECS
+        if not shown:
+            sub = " · ".join(x for x in (fmt_viewers(item.get("viewers")) and T("viewers", n=fmt_viewers(item.get("viewers"))),
+                                         item.get("category"), card.get("quality")) if x)
+            _osd_ass([_t("● ", 16, RED, FONT_H, 1) + _t(_cut(item.get("name") or item.get("channel"), 30), 20, WHITE, FONT_H, 1),
+                      _t(sub, 12, GRAY), _t(_cut(item.get("title"), 70), 12, GRAY)], INFO_SECS * 1000)
+            return
+        time.sleep(INFO_SECS)
+        with _ov_lock:
+            if n == _info["n"] and not _ov["open"]:
+                _strip_window("minimize")
+            _info["until"] = 0.0
 
     threading.Thread(target=_do, daemon=True).start()
 
@@ -551,7 +620,9 @@ def _render_strip():
     with _home_lock:
         live = list(_home_data.get("live", []))
     _ov["sel"] = max(0, min(_ov["sel"], len(live) - 1))
-    state = {"live": live, "sel": _ov["sel"], "cur": read_state().get("channel"), "lang": lang()}
+    state = {"live": live, "sel": _ov["sel"], "cur": read_state().get("channel"), "lang": lang(),
+             "row": _ov.get("row", "cards"), "qsel": _ov.get("qsel", 0),
+             "qualities": _player.get("qualities") or [], "quality": CFG.get("quality") or "auto"}
     return cdp_eval("window.render&&render(%s)" % json.dumps(state), timeout=3,
                     port=STRIP_PORT) is True
 
@@ -562,7 +633,11 @@ def list_open():
         chans = [c["channel"] for c in _home_data.get("live", [])]
     cur = read_state().get("channel")
     with _ov_lock:
-        _ov.update(open=True, t=time.time(), sel=chans.index(cur) if cur in chans else 0)
+        _info["n"] += 1   # the list replaces a now-playing card
+        _info["until"] = 0.0
+        qs = ["auto"] + (_player.get("qualities") or [])
+        _ov.update(open=True, t=time.time(), sel=chans.index(cur) if cur in chans else 0, row="cards",
+                   qsel=qs.index(CFG.get("quality")) if CFG.get("quality") in qs else 0)
         _ov["strip"] = (shutil.which("wlrctl") is not None and _render_strip()
                         and _strip_window("focus"))
         if not _ov["strip"]:
@@ -581,7 +656,10 @@ def list_close():
 
 def list_move(d):
     with _ov_lock:
-        _ov["sel"] += d
+        if _ov.get("row") == "q":
+            _ov["qsel"] = max(0, min(_ov.get("qsel", 0) + d, len(_player.get("qualities") or [])))
+        else:
+            _ov["sel"] += d
         _ov["t"] = time.time()
         if _ov.get("strip"):
             _render_strip()
@@ -589,12 +667,31 @@ def list_move(d):
             _render_list()
 
 
+def list_row(row):
+    """▲ to the quality row (only on the card strip, when qualities are known), ▼ back."""
+    with _ov_lock:
+        if row == "q" and not (_ov.get("strip") and _player.get("qualities")):
+            return
+        _ov["row"] = row
+        _ov["t"] = time.time()
+        if _ov.get("strip"):
+            _render_strip()
+
+
 def list_pick():
     with _home_lock:
         live = list(_home_data.get("live", []))
     with _ov_lock:
         sel = _ov["sel"]
+        if _ov.get("row") == "q":
+            qs = ["auto"] + (_player.get("qualities") or [])
+            q = qs[max(0, min(_ov.get("qsel", 0), len(qs) - 1))]
+        else:
+            q = None
     list_close()
+    if q:
+        set_quality(q)
+        return
     if 0 <= sel < len(live) and live[sel]["channel"] != read_state().get("channel"):
         _switch_channel(live[sel]["channel"])
 
@@ -607,7 +704,7 @@ def _list_watcher():
             list_close()
         elif not _ov["open"] and mpv_running():
             ensure_strip()   # warm it up while watching, so OK opens it instantly
-            if time.time() - warmed > 15:   # pre-load thumbnails/fonts while hidden
+            if time.time() - warmed > 15 and time.time() > _info["until"]:   # pre-load while hidden
                 warmed = time.time()
                 with _ov_lock:
                     if not _ov["open"]:
@@ -964,6 +1061,26 @@ def _zap(direction):
     return _switch_channel(chans[idx])
 
 
+def set_quality(q):
+    """Remember the quality and, if a Kick stream is playing, restart it with it."""
+    same = q == (CFG.get("quality") or "auto")
+    update_config({"quality": q})
+    st = read_state()
+    ch = st.get("channel") if st.get("player") == "mpv" and mpv_running() else None
+    if ch and not (same and _player.get("channel") == ch and _player.get("want") in (q, None)):
+        show_loading(ch)
+        start_mpv(ch, q)
+        show_channel_info(find_live(ch) or {"channel": ch})
+    return ch
+
+
+def action_quality(p):
+    q = str(p.get("quality") or "")
+    if not re.fullmatch(QUALITY_RE, q):
+        return 400, {"ok": False, "error": "invalid quality"}
+    return 200, {"ok": True, "quality": q, "restarted": set_quality(q)}
+
+
 def _switch_channel(newch):
     show_loading(newch)  # cover the gap with a loading screen, not the dashboard
     start_mpv(newch)
@@ -982,10 +1099,15 @@ def action_remote_key(key):
     if watching and _ov["open"]:  # channel list open over the stream
         if key in ("back", "exit", "return"):
             list_close()
-        elif key in ("up", "left"):
+        elif key == "left":
             list_move(-1)
-        elif key in ("down", "right"):
+        elif key == "right":
             list_move(1)
+        elif key in ("up", "down"):
+            if _ov.get("strip"):   # card strip: ▲ quality row, ▼ cards
+                list_row("q" if key == "up" else "cards")
+            else:                  # vertical OSD list
+                list_move(-1 if key == "up" else 1)
         elif key == "ok":
             list_pick()
         return 200, {"ok": True, "key": key, "action": "list"}
@@ -1109,6 +1231,15 @@ def _choice(*opts):
     return f
 
 
+QUALITY_RE = r"auto|\d{3,4}p(\d{2})?"
+
+
+def _quality(v):
+    if not re.fullmatch(QUALITY_RE, str(v)):
+        raise _Bad
+    return str(v)
+
+
 def _host(v):
     v = str(v or "").strip()
     if v and not re.fullmatch(r"[A-Za-z0-9.\-]{1,253}", v):
@@ -1143,6 +1274,7 @@ SETTINGS = {
     "night_enabled": _bool, "night_start": _hhmm, "night_end": _hhmm,
     "auto_slide_idle": _int(5, 600), "auto_slide_step": _int(3, 120),
     "notify_live": _bool,
+    "quality": _quality,
     "favorites": _list(r"[A-Za-z0-9_\-]{1,40}"),
     "ha_url": _url, "ha_token": lambda v: str(v or "").strip()[:800],
     "ha_notify": _list(r"[a-z0-9_]{1,80}"), "ha_entities": _entities,
@@ -1314,6 +1446,9 @@ def action_panel(sid=None):
         "ok": True,
         "now": {"channel": ch, "item": find_live(ch) if ch else None,
                 "label": st.get("label"), "url": st.get("url")},
+        "quality": {"pref": CFG.get("quality") or "auto",
+                    "current": _player.get("quality") if ch and _player.get("channel") == ch else None,
+                    "options": (_player.get("qualities") or []) if ch and _player.get("channel") == ch else []},
         "tv": {"on": not os.path.exists(TV_OFF_FLAG), "output": connected_output(),
                "resolution": res["label"] if res else None, "volume": tv_volume(),
                "pip": pip_running(), "printer": bool(_printer_host())},
@@ -1929,6 +2064,7 @@ API = {
     ("POST", "/api/kick/cookies"): lambda h, p: action_kick_cookies(p),
     ("POST", "/api/kick/logout"): lambda h, p: action_kick_logout(),
     ("GET", "/api/kick/followed"): lambda h, p: action_kick_followed(),
+    ("POST", "/api/quality"): lambda h, p: action_quality(p),
     ("POST", "/api/profile/switch"): lambda h, p: switch_profile(p.get("id")),
     ("POST", "/api/profile/save"): lambda h, p: action_profile_save(p),
     ("POST", "/api/profile/delete"): lambda h, p: action_profile_delete(p),
@@ -2110,7 +2246,10 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def _stream_launching():
-    """play_kick.sh / streamlink still alive: mpv is (re)starting, e.g. a zap."""
+    """The player we launched is alive but mpv isn't answering yet (starting, e.g. a zap)."""
+    p = _player["proc"]
+    if p is not None and p.poll() is None:
+        return True
     return subprocess.run(
         ["pgrep", "-f", r"play_kick\.sh|streamlink https://kick\.com"],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -2123,11 +2262,20 @@ def _mpv_watcher():
     so a reboot doesn't try to reopen it. User actions (Back, open_url) already
     change the state themselves, so only the 'still mpv' case is handled."""
     was = False
+    reconnects = []
     while True:
         time.sleep(3)
         now = mpv_running()
         if (was and not now and not _stream_launching()
                 and read_state().get("player") == "mpv"):
+            ch = read_state().get("channel")
+            reconnects = [t for t in reconnects if time.time() - t < 120]
+            if ch and len(reconnects) < 2 and resolve_stream(ch)[0]:   # network blip, still live
+                reconnects.append(time.time())
+                note_stream_drop()
+                start_mpv(ch)
+                was = False
+                continue
             set_display_mode(CFG.get("mode_static"))
             cdp_eval("(()=>{var l=document.getElementById('loading');"
                      "if(l)l.classList.remove('show');})()")
@@ -2212,6 +2360,7 @@ def main():
     threading.Thread(target=_sys_poller, daemon=True).start()
     threading.Thread(target=_printer_poller, daemon=True).start()
     threading.Thread(target=_mpv_watcher, daemon=True).start()
+    threading.Thread(target=_streamlink, daemon=True).start()   # warm it before the first stream
     threading.Thread(target=_list_watcher, daemon=True).start()
     threading.Thread(target=_health_poller, daemon=True).start()
     if CFG.get("kick_use_mpv"):

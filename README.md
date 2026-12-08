@@ -19,7 +19,9 @@ web panel.
 - **Home screen**: who you follow is live (big preview, card row, auto-slide), clock,
   weather, Home Assistant sensors, Pi health. A dim clock at night.
 - **Streams** play in `mpv` with hardware decoding. ◀ ▶ on the remote opens a
-  channel strip over the video, OK switches, BACK returns home.
+  channel strip over the video, OK switches, BACK returns home. ▲ on the strip picks
+  the stream quality (also on the panel's remote tab); a now-playing card shows who
+  you're watching when a stream starts.
 - **Notifications**: "X went live" on the TV; health alerts (Pi too hot, stream keeps
   dropping, remote service down) to Home Assistant.
 - **Profiles**: everyone in the house gets their own Kick account, favourites, home

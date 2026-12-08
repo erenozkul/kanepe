@@ -26,22 +26,53 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);overflow:hid
 .nm{padding:8px 12px 0;font:600 22px "Space Grotesk";white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ct{padding:1px 12px 10px;font-size:16px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .empty{margin-top:90px;font-size:30px;color:var(--muted)}
+/* quality row (▲ from the cards) */
+.q{display:flex;gap:10px;flex:none}
+.q span{font:600 18px "Space Grotesk";padding:3px 12px;border:1.5px solid #3f3f46;border-radius:6px;color:var(--muted)}
+.q span.on{color:var(--fg);border-color:var(--fg)}
+.q.act span.sel{background:var(--accent);border-color:var(--accent);color:#fff}
+.row.dim .card.sel{border-color:#3f3f46;transform:none}
+/* now playing card (shown for a few seconds when a stream starts) */
+.np{display:flex;align-items:center;gap:36px;height:100%;padding-bottom:26px}
+.np .av{width:148px;height:148px;border-radius:50%;background:#1c1c21 center/cover;flex:none;display:flex;align-items:center;justify-content:center;font:700 64px "Space Grotesk";color:var(--muted)}
+.np .tx{flex:1;min-width:0}
+.np .nm2{font:600 56px "Space Grotesk";letter-spacing:-1px;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.np .mt{display:flex;align-items:center;gap:18px;margin-top:12px;font-size:24px;color:var(--muted);white-space:nowrap;overflow:hidden}
+.np .lv{font:700 18px "Space Grotesk";letter-spacing:2px;background:var(--accent);color:#fff;padding:4px 10px;border-radius:6px;flex:none}
+.np .ti{margin-top:14px;font-size:26px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.np .qa{flex:none;font:600 22px "Space Grotesk";padding:6px 14px;border:1.5px solid #3f3f46;border-radius:8px;color:var(--muted)}
 </style></head><body><div id=s></div>
 <script>
 const N = 6, esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt = (n, k) => n >= 1000 ? (n / 1000).toFixed(1).replace('.0', '') + k : String(n ?? '');   // k: 'K', or 'B' (bin) in Turkish
 const fit = () => document.getElementById('s').style.transform = `scale(${innerWidth / 1920})`;
 addEventListener('resize', fit); fit();
-const S = {en: {k1: 'K', empty: 'Nobody you follow is live right now', live: 'LIVE NOW', k: ['select', 'switch', 'BACK', 'close'], now: 'WATCHING'},
-           tr: {k1: 'B', empty: 'Takip ettiğin kimse şu an yayında değil', live: 'CANLI YAYINLAR', k: ['seç', 'geç', 'GERİ', 'kapat'], now: 'İZLENİYOR'}};
-window.render = ({live = [], sel = 0, cur = '', lang = 'en'}) => {
+const S = {en: {k1: 'K', empty: 'Nobody you follow is live right now', live: 'LIVE NOW', k: ['select', 'switch', 'BACK', 'close'], now: 'WATCHING',
+                q: 'quality', qApply: 'apply', auto: 'Auto', lv: 'LIVE', viewers: 'viewers'},
+           tr: {k1: 'B', empty: 'Takip ettiğin kimse şu an yayında değil', live: 'CANLI YAYINLAR', k: ['seç', 'geç', 'GERİ', 'kapat'], now: 'İZLENİYOR',
+                q: 'kalite', qApply: 'uygula', auto: 'Otomatik', lv: 'CANLI', viewers: 'izleyici'}};
+const qName = (q, t) => q === 'auto' ? t.auto : esc(q);
+// mode "now": the card shown when a stream starts; otherwise the channel list,
+// with the quality row above it (row "q" = the cursor is on the quality row).
+window.render = ({mode, item = {}, live = [], sel = 0, cur = '', lang = 'en', row = 'cards', qualities = [], quality = 'auto', qsel = 0}) => {
   const s = document.getElementById('s'), t = S[lang] || S.en;
-  if (!live.length) { s.innerHTML = `<div class=empty>${t.empty}</div>`; return true; }
+  if (mode === 'now') {
+    const nm = item.name || item.channel || '';
+    s.innerHTML = `<div class=np><div class=av style="${item.avatar ? `background-image:url('${esc(item.avatar)}')` : ''}">${item.avatar ? '' : esc(nm[0] || '').toUpperCase()}</div>
+      <div class=tx><div class=nm2>${esc(nm)}</div>
+       <div class=mt><span class=lv>● ${t.lv}</span>${item.viewers != null ? `<span>${fmt(item.viewers, t.k1)} ${t.viewers}</span>` : ''}${item.category ? `<span>${esc(item.category)}</span>` : ''}</div>
+       ${item.title ? `<div class=ti>${esc(item.title)}</div>` : ''}</div>
+      ${item.quality ? `<span class=qa>${qName(item.quality, t)}</span>` : ''}</div>`;
+    return true;
+  }
+  const qs = ['auto', ...qualities], qrow = `<span class="q${row === 'q' ? ' act' : ''}">${qs.map((q, i) =>
+    `<span class="${q === quality ? 'on' : ''}${row === 'q' && i === qsel ? ' sel' : ''}">${qName(q, t)}</span>`).join('')}</span>`;
+  if (!live.length) { s.innerHTML = `<div class=hd>${qrow}</div><div class=empty>${t.empty}</div>`; return true; }
   const start = Math.max(0, Math.min(sel - 2, live.length - N)), c = live[sel] || {};
   s.innerHTML = `<div class=hd><span class=lb>${t.live} · ${live.length}</span>
-    <span class=tt>${esc(c.title)}</span>
-    <span class=k><b>◀ ▶</b>${t.k[0]}<b>OK</b>${t.k[1]}<b>${t.k[2]}</b>${t.k[3]}</span></div>
-   <div class=row>${live.slice(start, start + N).map((x, i) => `
+    <span class=tt>${row === 'q' ? '' : esc(c.title)}</span>${qualities.length ? qrow : ''}
+    <span class=k><b>◀ ▶</b>${t.k[0]}${qualities.length ? `<b>${row === 'q' ? '▼' : '▲'}</b>${row === 'q' ? t.live.toLowerCase() : t.q}` : ''}<b>OK</b>${row === 'q' ? t.qApply : t.k[1]}<b>${t.k[2]}</b>${t.k[3]}</span></div>
+   <div class="row${row === 'q' ? ' dim' : ''}">${live.slice(start, start + N).map((x, i) => `
     <div class="card${start + i === sel ? ' sel' : ''}">
      <div class=th style="background-image:url('${esc(x.thumb)}')">
       ${x.channel === cur ? `<span class=now>${t.now}</span>` : ''}<span class=vc>${fmt(x.viewers, t.k1)}</span></div>

@@ -15,7 +15,7 @@ sudo apt-get install -y chromium mpv streamlink ffmpeg v4l-utils wlr-randr wlrct
 
 echo "==> Python venv"
 [ -d venv ] || python3 -m venv venv
-venv/bin/pip install -q --upgrade websocket-client
+venv/bin/pip install -q --upgrade websocket-client streamlink
 
 echo "==> Config"
 [ -f config.json ] || cp config.example.json config.json
