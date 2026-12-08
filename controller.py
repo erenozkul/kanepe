@@ -1107,18 +1107,44 @@ def _refresh_ha():
         _home_data["ha"] = data
 
 
-def action_ha_entities():
-    """Sensors Home Assistant knows, for the panel's sensor picker."""
+def _ha_get(path):
+    """GET {ha_url}{path} -> (None, json) or (error response, None)."""
     base = (CFG.get("ha_url") or "").rstrip("/")
     token = CFG.get("ha_token")
     if not base or not token:
-        return 400, {"ok": False, "error": "not configured"}
+        return (400, {"ok": False, "error": "not configured"}), None
     try:
-        req = urllib.request.Request(f"{base}/api/states", headers={"Authorization": f"Bearer {token}"})
+        req = urllib.request.Request(f"{base}{path}", headers={"Authorization": f"Bearer {token}"})
         with urllib.request.urlopen(req, timeout=10) as r:
-            states = json.load(r)
+            return None, json.load(r)
     except Exception as e:  # noqa: BLE001
-        return 502, {"ok": False, "error": str(e)[:200]}
+        return (502, {"ok": False, "error": str(e)[:200]}), None
+
+
+def action_ha_notify_targets():
+    """notify.* services Home Assistant offers, for the panel's target picker."""
+    err, services = _ha_get("/api/services")
+    if err:
+        return err
+    out = [{"id": "persistent_notification", "name": "Home Assistant"}]
+    for d in services:
+        if d.get("domain") != "notify":
+            continue
+        for sid in d.get("services") or {}:
+            # send_message is the entity-based API; persistent_notification is listed above
+            if sid in ("send_message", "persistent_notification"):
+                continue
+            # HA's own names read "Send a notification via mobile_app_x"; the slug says more
+            name = sid[len("mobile_app_"):] if sid.startswith("mobile_app_") else sid
+            out.append({"id": sid, "name": name.replace("_", " "), "mobile": sid.startswith("mobile_app_")})
+    return 200, {"ok": True, "targets": out}
+
+
+def action_ha_entities():
+    """Sensors Home Assistant knows, for the panel's sensor picker."""
+    err, states = _ha_get("/api/states")
+    if err:
+        return err
     out = []
     for d in states:
         eid = d.get("entity_id", "")
@@ -1706,6 +1732,7 @@ API = {
     ("GET", "/api/logs"): lambda h, p: action_logs(p.get("name", "")),
     ("POST", "/api/ha_test"): lambda h, p: action_ha_test(),
     ("GET", "/api/ha/entities"): lambda h, p: action_ha_entities(),
+    ("GET", "/api/ha/notify"): lambda h, p: action_ha_notify_targets(),
     ("POST", "/api/password"): lambda h, p: h.change_password(p),
     ("POST", "/api/api_key"): lambda h, p: (200, {"ok": True, "key": AUTH.new_api_key()}),
     ("POST", "/api/sessions/revoke"): lambda h, p: h.revoke(p),

@@ -96,6 +96,8 @@ pre.log{background:var(--card);border:1px solid var(--line);padding:10px;font-si
 .ent{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line)}
 .ent small{display:block;color:var(--mut);font-size:12px;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ent select{width:auto}.ent .bt{padding:0 14px}
+.ntf{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer;min-height:44px}
+.ntf input{width:20px;height:20px;flex:none;margin:0}.ntf b{min-width:0;font-size:14px}.ntf small{display:block;font-weight:400;color:var(--mut);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pick{border:1px solid var(--in);background:var(--card);margin-top:8px}
 .pick input{border:0;border-bottom:1px solid var(--line)}
 .pick ul{list-style:none;margin:0;padding:0;max-height:320px;overflow:auto}
@@ -204,7 +206,7 @@ pre.log{background:var(--card);border:1px solid var(--line);padding:10px;font-si
  <div>
   <div class=fr><label for=f-ha_url><b data-i18n=haUrl></b></label><input id=f-ha_url type=url data-f=ha_url placeholder="http://homeassistant.local:8123"></div>
   <div class=fr><label for=f-ha_token><b data-i18n=haToken></b><span data-i18n=haTokenTxt></span></label><input id=f-ha_token type=password autocomplete=off data-f=ha_token></div>
-  <div class=fr><label for=f-ha_notify><b data-i18n=haNotify></b><span data-i18n=haNotifyTxt></span></label><input id=f-ha_notify type=text autocapitalize=off data-f=ha_notify placeholder="persistent_notification, mobile_app_phone"></div>
+  <div class=fr><label><b data-i18n=haNotify></b><span data-i18n=haNotifyTxt></span></label><div><div id=ntf></div><p class="msg hint" id=ntfMsg></p></div></div>
   <div class=fr><label><b data-i18n=haEnt></b><span data-i18n=haEntTxt></span></label><div><div id=ents></div><button class=bt id=entAdd data-i18n=addSensor style="margin-top:8px"></button><div id=pick class="pick hide"><input type=search id=pickQ autocomplete=off data-i18n-ph=pickPh aria-label="Search"><ul id=pickL></ul></div></div></div>
   <p class=row><button class="bt p" data-save=ha data-i18n=save></button><button class=bt id=haTest data-i18n=haTest></button></p><div class=msg id=m-ha></div>
  </div>
@@ -264,7 +266,7 @@ const I = {
   night:'Night mode',nightTxt:'A dim clock instead of the home screen',nightHours:'Night hours',autoSlide:'Auto-slide',autoSlideTxt:'Wait, then step every',sec:'s',
   notifyLive:'Went-live notice',notifyLiveTxt:'Show on the TV when someone you follow goes live',save:'Save',saved:'Saved',invalid:'Check the highlighted values',
   haTxt:'Sensors on the home screen and health alerts (Pi too hot, stream keeps dropping, remote service down).',haUrl:'Address',haToken:'Long-lived token',haTokenTxt:'Leave blank to keep the current one',tokenSet:'•••••••• (set)',
-  haNotify:'Notify targets',haNotifyTxt:'persistent_notification or mobile_app_<phone>',haEnt:'Home screen sensors',haEntTxt:'Pick from Home Assistant; rename as you like',add:'Add',remove:'Remove',addSensor:'+ Add sensor',pickPh:'Search sensors…',pickNone:'No matching sensors',pickNoHa:'Save the address and token first',pickErr:'Could not reach Home Assistant',typeNormal:'Value',typeAir:'Air quality (PM2.5)',loadingShort:'Loading…',
+  haNotify:'Notify targets',haNotifyTxt:'Where Pi health alerts go',ntfHa:'Home Assistant notifications',ntfPhone:'Phone app',ntfNoHa:'Save the address and token to list your phones',ntfErr:'Could not reach Home Assistant; showing saved targets',haEnt:'Home screen sensors',haEntTxt:'Pick from Home Assistant; rename as you like',add:'Add',remove:'Remove',addSensor:'+ Add sensor',pickPh:'Search sensors…',pickNone:'No matching sensors',pickNoHa:'Save the address and token first',pickErr:'Could not reach Home Assistant',typeNormal:'Value',typeAir:'Air quality (PM2.5)',loadingShort:'Loading…',
   haTest:'Send test',haSent:'Sent to {n} target(s)',haNone:'Nothing sent: check the address, token and targets',
   printerTxt:'Shows the 3D printer webcam over a stream while it prints. Leave the host empty to turn it off.',printerHost:'Printer host',pipOn:'Picture-in-picture',pipOnTxt:'Long-press OK on the remote toggles it',
   securityTxt:'The panel asks for a password. Automations (Home Assistant rest_command) use the API key instead. Services on the Pi itself need neither.',
@@ -294,7 +296,7 @@ const I = {
   night:'Gece modu',nightTxt:'Ana ekran yerine soluk bir saat',nightHours:'Gece saatleri',autoSlide:'Otomatik geçiş',autoSlideTxt:'Bekle, sonra şu aralıkla geç',sec:'sn',
   notifyLive:'Yayın bildirimi',notifyLiveTxt:'Takip ettiğin biri yayına başlayınca TV\'de göster',save:'Kaydet',saved:'Kaydedildi',invalid:'İşaretli değerleri kontrol et',
   haTxt:'Ana ekrandaki sensörler ve sağlık uyarıları (Pi ısındı, yayın kopuyor, kumanda servisi durdu).',haUrl:'Adres',haToken:'Uzun ömürlü token',haTokenTxt:'Değiştirmeyeceksen boş bırak',tokenSet:'•••••••• (ayarlı)',
-  haNotify:'Bildirim hedefleri',haNotifyTxt:'persistent_notification ya da mobile_app_<telefon>',haEnt:'Ana ekran sensörleri',haEntTxt:'Home Assistant\'tan seç; adını istediğin gibi değiştir',add:'Ekle',remove:'Sil',addSensor:'+ Sensör ekle',pickPh:'Sensör ara…',pickNone:'Eşleşen sensör yok',pickNoHa:'Önce adresi ve token\'ı kaydet',pickErr:'Home Assistant\'a ulaşılamadı',typeNormal:'Değer',typeAir:'Hava kalitesi (PM2.5)',loadingShort:'Yükleniyor…',
+  haNotify:'Bildirim hedefleri',haNotifyTxt:'Pi sağlık uyarılarının gideceği yerler',ntfHa:'Home Assistant bildirimleri',ntfPhone:'Telefon uygulaması',ntfNoHa:'Telefonlarını listelemek için adresi ve token\'ı kaydet',ntfErr:'Home Assistant\'a ulaşılamadı; kayıtlı hedefler gösteriliyor',haEnt:'Ana ekran sensörleri',haEntTxt:'Home Assistant\'tan seç; adını istediğin gibi değiştir',add:'Ekle',remove:'Sil',addSensor:'+ Sensör ekle',pickPh:'Sensör ara…',pickNone:'Eşleşen sensör yok',pickNoHa:'Önce adresi ve token\'ı kaydet',pickErr:'Home Assistant\'a ulaşılamadı',typeNormal:'Değer',typeAir:'Hava kalitesi (PM2.5)',loadingShort:'Yükleniyor…',
   haTest:'Test gönder',haSent:'{n} hedefe gönderildi',haNone:'Gönderilemedi: adres, token ve hedefleri kontrol et',
   printerTxt:'Yazıcı baskıdayken web kamerasını yayının üstünde gösterir. Kapatmak için adresi boş bırak.',printerHost:'Yazıcı adresi',pipOn:'Resim içinde resim',pipOnTxt:'Kumandada OK\'ye uzun basınca açılıp kapanır',
   securityTxt:'Panel şifre ister. Otomasyonlar (Home Assistant rest_command) bunun yerine API anahtarı kullanır. Pi\'nin kendi servisleri ikisinden de muaf.',
@@ -410,6 +412,7 @@ function render(){
   if(e.type==='checkbox')e.checked=!!val;else if(k==='ha_token'){e.value='';e.placeholder=d.settings.ha_token_set?t('tokenSet'):'';}
   else e.value=Array.isArray(val)?val.join(', '):(val??'');});
  if(!$('ents').dataset.dirty)renderEnts(d.settings.ha_entities||[]);
+ renderNtf();
  // security
  const k=d.security.api_key;$('keyInfo').textContent=k.set?'tvk_••••••••'+k.last4:t('noKey');
  $('pwChanged').textContent=d.security.password_changed?t('changed',{d:new Date(d.security.password_changed*1000).toLocaleDateString(L)}):'';
@@ -440,14 +443,15 @@ async function save(group){
  const body={};
  for(const k of GROUPS[group]){
   if(k==='ha_entities'){body[k]=readEnts();continue;}
+  if(k==='ha_notify'){body[k]=readNtf();continue;}
   if(k==='favorites'){body[k]=$('favIn').value;continue;}
   const e=document.querySelector(`[data-f="${k}"]`);
   body[k]=e.type==='checkbox'?e.checked:e.type==='number'?Number(e.value):e.value;
  }
  const r=await api('/api/settings',body);
- if(group==='ha')haEnts=null;   // address/token may have changed
+ if(group==='ha'){haEnts=null;haNtf=null;}   // address/token may have changed
  document.querySelectorAll('[data-f]').forEach(e=>e.removeAttribute('aria-invalid'));
- if(r.ok){GROUPS[group].forEach(k=>{const e=document.querySelector(`[data-f="${k}"]`);if(e)delete e.dataset.dirty;});delete $('ents').dataset.dirty;
+ if(r.ok){GROUPS[group].forEach(k=>{const e=document.querySelector(`[data-f="${k}"]`);if(e)delete e.dataset.dirty;});delete $('ents').dataset.dirty;delete $('ntf').dataset.dirty;
   D.settings=r.settings;if(body.lang&&body.lang!==L){L=body.lang;localStorage.setItem('tvk-lang',L);applyLang();}say('m-'+group,true,t('saved'));render();}
  else{(r.fields||[]).forEach(k=>{const e=document.querySelector(`[data-f="${k}"]`);if(e)e.setAttribute('aria-invalid','true');});say('m-'+group,false,t('invalid')+(r.fields?': '+r.fields.join(', '):''));}
 }
@@ -456,7 +460,18 @@ function renderEnts(list){$('ents').innerHTML=list.map(e=>`<div class=ent data-i
  <select aria-label="Type"><option value="">${t('typeNormal')}</option><option value=pm25${e.type==='pm25'?' selected':''}>${t('typeAir')}</option></select>
  <button class=bt aria-label="${t('remove')}" data-entdel>×</button></div>`).join('');}
 function readEnts(){return [...$('ents').querySelectorAll('.ent')].map(r=>({entity_id:r.dataset.id,label:r.querySelector('input').value.trim(),type:r.querySelector('select').value}));}
-let haEnts=null;
+let haEnts=null,haNtf=null,ntfErr='';
+async function loadNtf(){haNtf=[];ntfErr='';const r=await api('/api/ha/notify');
+ if(r.ok)haNtf=r.targets;else ntfErr=r._status===400?'ntfNoHa':'ntfErr';renderNtf();}
+function readNtf(){return [...$('ntf').querySelectorAll('input:checked')].map(i=>i.value);}
+function renderNtf(){
+ if(!D)return;if(haNtf===null){loadNtf();return;}
+ const dirty=$('ntf').dataset.dirty,sel=new Set(dirty?readNtf():D.settings.ha_notify||[]);
+ const l=haNtf.length?[...haNtf]:[{id:'persistent_notification'}];
+ sel.forEach(id=>{if(!l.some(x=>x.id===id))l.push({id,name:id});});   // saved but not offered by HA now
+ $('ntf').innerHTML=l.map(x=>`<label class=ntf><input type=checkbox value="${esc(x.id)}"${sel.has(x.id)?' checked':''}><b>${esc(x.id==='persistent_notification'?t('ntfHa'):x.name)}<small class=mono>${x.mobile?t('ntfPhone')+' · ':''}${esc(x.id)}</small></b></label>`).join('');
+ $('ntfMsg').textContent=ntfErr?t(ntfErr):'';}
+$('ntf').addEventListener('change',()=>$('ntf').dataset.dirty=1);
 function renderPick(){
  const q=$('pickQ').value.trim().toLowerCase(),have=new Set(readEnts().map(e=>e.entity_id));
  const l=(haEnts||[]).filter(e=>!have.has(e.entity_id)&&(!q||e.name.toLowerCase().includes(q)||e.entity_id.includes(q))).slice(0,80);
