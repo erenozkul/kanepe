@@ -1872,7 +1872,9 @@ def _sys_poller():
 # layer and temperatures. labwc's window rules (rc.xml, matched on the titles)
 # size and pin them. ffplay, not mpv: mpv freezes on the first frame of this
 # uStreamer multipart MJPEG; not Chromium either: its <img> decode costs ~90%
-# of a core vs ~8% for ffplay. The PiP appears while a Kick stream plays and
+# of a core vs ~40% for ffplay,
+# which is all demux + MJPEG decode of the 640x480 ~15 fps feed (scaling/fps filters
+# don't help; only a lower camera frame rate would). The PiP appears while a Kick stream plays and
 # the printer is printing/paused, stays PIP_DONE_SECS after the print ends to
 # show how it ended; a TV-remote long-press on OK force-toggles it.
 # ---------------------------------------------------------------------------
