@@ -1,0 +1,68 @@
+<!doctype html><html lang=en><head><meta charset=utf-8><meta name="google" content="notranslate">
+<title>pipinfo</title>
+<!-- Printer-cam PiP info bar: a 480x96 Chromium --app window that labwc pins
+     right under the ffplay webcam window (rules title="pipcam" / "pipinfo*").
+     It polls /api/printer and shows the print's progress. -->
+<style>
+:root{--bg:#0A0A0C;--fg:#F8FAFC;--muted:#94A3B8;--line:#26262c;--accent:#E11D48;--ok:#22C55E;--warn:#F59E0B}
+@font-face{font-family:"Space Grotesk";src:url(/fonts/SpaceGrotesk.ttf);font-weight:300 700}
+@font-face{font-family:"DM Sans";src:url(/fonts/DMSans.ttf);font-weight:100 1000}
+*{box-sizing:border-box;cursor:none}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);overflow:hidden;font-family:"DM Sans",sans-serif}
+#p{width:480px;height:96px;transform-origin:0 0}
+.bar{height:5px;background:#1c1c21}.bar i{display:block;height:100%;background:var(--accent);transition:width .6s}
+.bar.complete i{background:var(--ok)}
+.in{padding:9px 14px 0}
+.r1{display:flex;align-items:center;gap:10px}
+.st{flex:none;font:700 12px "Space Grotesk";letter-spacing:1.5px;padding:3px 8px;border-radius:6px;background:#1c1c21;display:flex;align-items:center;gap:6px}
+.st i{width:7px;height:7px;border-radius:50%;background:var(--accent);animation:b 1.6s infinite}
+.st.paused i{background:var(--warn);animation:none}
+.st.idle i{background:var(--muted);animation:none}
+.st.complete{background:var(--ok);color:#04130a}.st.complete i,.st.bad i{display:none}
+.st.bad{background:var(--accent);color:#fff}
+@keyframes b{50%{opacity:.25}}
+.fn{flex:1;min-width:0;font:600 17px "Space Grotesk";white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc{flex:none;font:700 24px "Space Grotesk";letter-spacing:-.5px}
+.mt{display:flex;gap:14px;margin-top:8px;font-size:14px;color:var(--muted);white-space:nowrap}
+.mt b{color:var(--fg);font-weight:600}
+.mt .r{margin-left:auto}
+</style></head><body><div id=p>
+ <div class=bar id=bar><i id=bi></i></div>
+ <div class=in><div class=r1><div class=st id=st></div><div class=fn id=fn></div><div class=pc id=pc></div></div><div class=mt id=mt></div></div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const fit = () => $('p').style.transform = `scale(${innerWidth / 480})`;
+addEventListener('resize', fit); fit();
+const S = {en: {printing: 'PRINTING', paused: 'PAUSED', complete: '✓ FINISHED', cancelled: '✕ CANCELLED', error: '✕ FAILED', idle: 'IDLE',
+                left: 'left', ends: 'done', took: 'took', layer: 'Layer', h: 'h', m: 'min'},
+           tr: {printing: 'BASKIDA', paused: 'DURAKLATILDI', complete: '✓ BASKI BİTTİ', cancelled: '✕ İPTAL EDİLDİ', error: '✕ BASKI DURDU', idle: 'BEKLEMEDE',
+                left: 'kaldı', ends: 'biter', took: 'sürdü', layer: 'Katman', h: 'sa', m: 'dk'}};
+const dur = (s, t) => { const m = Math.round(s / 60), h = Math.floor(m / 60); return h ? `${h} ${t.h} ${m % 60} ${t.m}` : `${m} ${t.m}`; };
+const name = f => (f || '').split('/').pop().replace(/\.gcode$/i, '').replace(/[_-]+/g, ' ');
+function show(d) {
+  const p = d.printer || {}, t = S[d.lang] || S.en, state = p.state || '';
+  const bad = state === 'cancelled' || state === 'error', idle = !bad && !['printing', 'paused', 'complete'].includes(state);
+  const cls = bad ? 'bad' : idle ? 'idle' : state;
+  $('st').className = 'st ' + cls;
+  $('st').innerHTML = `<i></i>${t[idle ? 'idle' : state]}`;
+  const pc = state === 'complete' ? 1 : idle ? 0 : (p.progress || 0);
+  $('pc').textContent = idle ? '' : Math.floor(pc * 100) + '%';
+  $('bar').className = 'bar ' + cls; $('bi').style.width = (pc * 100).toFixed(1) + '%';
+  $('fn').textContent = name(p.filename);
+  const bits = [];
+  if (p.left != null && (state === 'printing' || state === 'paused')) {
+    const end = new Date(Date.now() + p.left * 1000).toLocaleTimeString(d.lang, {hour: '2-digit', minute: '2-digit'});
+    bits.push(`<span><b>${dur(p.left, t)}</b> ${t.left} · ${end} ${t.ends}</span>`);
+  } else if (state === 'complete' || bad) bits.push(`<span><b>${dur(p.elapsed || 0, t)}</b> ${t.took}</span>`);
+  if (p.layer && p.layers) bits.push(`<span>${t.layer} <b>${p.layer}/${p.layers}</b></span>`);
+  const tp = a => a && a[0] ? `${a[0]}°` : '';
+  if (p.nozzle || p.bed) bits.push(`<span class=r>${[tp(p.nozzle), tp(p.bed)].filter(Boolean).join(' · ')}</span>`);
+  $('mt').innerHTML = bits.join('');
+}
+async function poll() {
+  try { show(await (await fetch('/api/printer')).json()); } catch (e) {}
+  setTimeout(poll, 3000);
+}
+poll();
+</script></body></html>

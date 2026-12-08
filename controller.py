@@ -40,7 +40,8 @@ PIP_MATCH = f"window_title {PIP_TITLE}"  # pgrep/pkill marker for the ffplay pro
 PLAY_KICK = os.path.join(BASE, "play_kick.sh")
 PROFILES_DIR = os.path.join(BASE, "profiles")   # profiles/<id>/: that profile's Kick session
 DISPLAY_HTML = os.path.join(BASE, "display.html")  # the TV home screen
-STRIP_HTML = os.path.join(BASE, "strip.html")      # in-stream channel cards
+STRIP_HTML = os.path.join(BASE, "strip.html")
+PIP_HTML = os.path.join(BASE, "pip.html")          # printer-cam picture-in-picture card      # in-stream channel cards
 # Fonts installed for both Chromium (served here) and mpv's overlays (fontconfig).
 FONT_DIR = os.path.expanduser("~/.local/share/fonts")
 FONTS = {"SpaceGrotesk.ttf", "DMSans.ttf"}
@@ -1865,16 +1866,24 @@ def _sys_poller():
 # ---------------------------------------------------------------------------
 # 3D-printer camera picture-in-picture
 #
-# A second, small mpv window (title="pipcam") plays the printer's MJPEG webcam
-# on TOP of the fullscreen Kick stream. labwc's window rule (rc.xml, matched on
-# the title) sizes it (480x270) and pins it to the top-right corner with
-# always-on-top — Wayland clients can't position themselves, so the compositor
-# does it. The PiP appears automatically while a Kick stream is playing AND the
-# printer is printing; a TV-remote long-press on OK force-toggles it.
+# Two small windows on TOP of the fullscreen Kick stream, top-right corner:
+# ffplay (title "pipcam") plays the printer's MJPEG webcam, and a Chromium
+# --app bar under it (pip.html, title "pipinfo") shows progress, time left,
+# layer and temperatures. labwc's window rules (rc.xml, matched on the titles)
+# size and pin them. ffplay, not mpv: mpv freezes on the first frame of this
+# uStreamer multipart MJPEG; not Chromium either: its <img> decode costs ~90%
+# of a core vs ~8% for ffplay. The PiP appears while a Kick stream plays and
+# the printer is printing/paused, stays PIP_DONE_SECS after the print ends to
+# show how it ended; a TV-remote long-press on OK force-toggles it.
 # ---------------------------------------------------------------------------
+PIP_PROFILE = os.path.join(BASE, "pip-profile")
+PIP_DONE_SECS = 30
+ACTIVE_PRINT = ("printing", "paused")
 _pip_lock = threading.Lock()
 _pip_override = None   # None = auto (follow printer state); True/False = forced
 _pip_cam_url = None    # MJPEG stream URL, discovered from Moonraker once
+_pip_done_until = 0.0  # keep the card up after a print ends, showing the result
+_file_meta = {}        # filename -> slicer metadata (estimated_time, layer_count)
 
 
 def _printer_host():
@@ -1888,18 +1897,59 @@ def _moonraker_url(path):
     return f"http://{h}:{CFG.get('printer_moonraker_port', 7125)}{path}"
 
 
+def _num(v):
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+def _file_metadata(name):
+    """Slicer metadata of the file being printed (cached for the current file)."""
+    if name and name not in _file_meta:
+        try:
+            m = _get_json(_moonraker_url("/server/files/metadata?filename="
+                                         + urllib.parse.quote(name)), timeout=5)["result"]
+        except (KeyError, TypeError, ValueError, OSError):
+            return {}
+        _file_meta.clear()
+        _file_meta[name] = {"est": _num(m.get("estimated_time")), "layers": _num(m.get("layer_count"))}
+    return _file_meta.get(name, {})
+
+
 def fetch_printer_state():
-    """Moonraker print_stats -> {printing, state, filename} or None on error."""
-    url = _moonraker_url("/printer/objects/query?print_stats")
+    """Moonraker -> {printing, state, filename, progress, elapsed, left, layer,
+    layers, nozzle, bed} or None on error."""
+    url = _moonraker_url("/printer/objects/query?print_stats&display_status"
+                         "&virtual_sdcard&extruder&heater_bed")
     if not url:
         return None
     try:
-        ps = _get_json(url, timeout=5)["result"]["status"]["print_stats"]
+        st = _get_json(url, timeout=5)["result"]["status"]
+        ps = st["print_stats"]
     except (KeyError, TypeError, ValueError, OSError):
         return None
-    state = ps.get("state", "")
-    return {"printing": state == "printing", "state": state,
-            "filename": ps.get("filename", "")}
+    state, name = ps.get("state", ""), ps.get("filename", "")
+    meta = _file_metadata(name) if state in ACTIVE_PRINT + ("complete",) else {}
+    # M73 progress from the slicer when it sends it, else the file position
+    prog = _num((st.get("display_status") or {}).get("progress")) or \
+        _num((st.get("virtual_sdcard") or {}).get("progress")) or 0.0
+    elapsed = _num(ps.get("print_duration")) or 0.0
+    left = None
+    if state in ACTIVE_PRINT:
+        if prog >= 0.05 and elapsed:   # extrapolate once the start-up phase is over
+            left = elapsed / prog - elapsed
+        elif meta.get("est"):
+            left = meta["est"] - elapsed
+        left = max(0, int(left)) if left is not None else None
+    info = ps.get("info") or {}
+
+    def temp(obj):
+        o = st.get(obj) or {}
+        return [round(_num(o.get("temperature")) or 0), round(_num(o.get("target")) or 0)]
+
+    return {"printing": state == "printing", "state": state, "filename": name,
+            "progress": round(prog, 4), "elapsed": int(elapsed), "left": left,
+            "layer": _num(info.get("current_layer")),
+            "layers": _num(info.get("total_layer")) or meta.get("layers"),
+            "nozzle": temp("extruder"), "bed": temp("heater_bed")}
 
 
 def fetch_cam_url():
@@ -1923,41 +1973,53 @@ def fetch_cam_url():
     return _pip_cam_url
 
 
+def action_printer():
+    """State for pip.html, which polls it."""
+    with _home_lock:
+        ps = dict(_home_data.get("printer") or {})
+    return 200, {"ok": True, "printer": ps, "cam": fetch_cam_url(), "lang": lang()}
+
+
+def _running(pattern):
+    return subprocess.run(["pgrep", "-f", pattern], stdout=subprocess.DEVNULL,
+                          stderr=subprocess.DEVNULL).returncode == 0
+
+
 def pip_running():
-    return subprocess.run(
-        ["pgrep", "-f", PIP_MATCH],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    ).returncode == 0
+    return _running(PIP_MATCH)
 
 
 def start_pip():
-    # ffplay, NOT mpv: mpv freezes on the first frame of this uStreamer
-    # multipart/x-mixed-replace MJPEG stream (it advances time-pos internally
-    # but never repaints). ffplay drives ffmpeg's mpjpeg demuxer correctly and
-    # updates the display (~8% CPU, software-decoded; the main stream keeps its
-    # v4l2m2m hw decoder). labwc's windowRule positions it by the window title.
-    if pip_running():
-        return
     url = fetch_cam_url()
     if not url:
         return
-    env = os.environ.copy()
-    env.setdefault("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
-    env.setdefault("WAYLAND_DISPLAY", "wayland-0")
+    if not pip_running():
+        subprocess.Popen(
+            ["/usr/bin/ffplay", "-loglevel", "quiet", "-window_title", PIP_TITLE,
+             "-noborder", "-x", "480", "-y", "360", "-an",
+             "-fflags", "nobuffer", "-flags", "low_delay", url],
+            env=_wl_env(), start_new_session=True,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if _running(f"user-data-dir={PIP_PROFILE}") or not shutil.which("chromium"):
+        return
+    prefs = os.path.join(PIP_PROFILE, "Default", "Preferences")
+    os.makedirs(os.path.dirname(prefs), exist_ok=True)
+    if not os.path.exists(prefs):  # no translate bubble (the flag is ignored)
+        with open(prefs, "w") as f:
+            json.dump({"translate": {"enabled": False}}, f)
     subprocess.Popen(
-        ["/usr/bin/ffplay", "-loglevel", "quiet", "-window_title", PIP_TITLE,
-         "-noborder", "-x", "480", "-y", "360", "-an",
-         "-fflags", "nobuffer", "-flags", "low_delay", url],
-        env=env, start_new_session=True,
+        ["chromium", "--ozone-platform=wayland", f"--user-data-dir={PIP_PROFILE}",
+         "--app=http://localhost:8080/pip", "--no-first-run", "--noerrdialogs",
+         "--password-store=basic", "--disable-features=Translate,TranslateUI"],
+        env=_wl_env(), start_new_session=True,
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
 
 
 def stop_pip():
-    subprocess.run(
-        ["pkill", "-f", PIP_MATCH],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )
+    for pattern in (PIP_MATCH, f"user-data-dir={PIP_PROFILE}"):
+        subprocess.run(["pkill", "-f", pattern],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def _pip_reset_override():
@@ -1966,7 +2028,11 @@ def _pip_reset_override():
         _pip_override = None
 
 
-def _desired_pip(printing):
+def _print_active(ps):
+    return bool(ps and ps.get("state") in ACTIVE_PRINT)
+
+
+def _desired_pip(active):
     """Should the PiP be visible right now?"""
     if not CFG.get("pip_enabled", True) or not _printer_host():
         return False
@@ -1976,11 +2042,11 @@ def _desired_pip(printing):
         ov = _pip_override
     if ov is not None:
         return ov                  # user forced on/off this watching session
-    return bool(printing)          # auto: follow the printer
+    return active or time.time() < _pip_done_until   # auto: follow the printer
 
 
-def _reconcile_pip(printing):
-    want = _desired_pip(printing)
+def _reconcile_pip(active):
+    want = _desired_pip(active)
     if want and not pip_running():
         start_pip()
     elif not want and pip_running():
@@ -1997,18 +2063,25 @@ def action_pip_toggle():
         _pip_override = not showing
     with _home_lock:
         ps = _home_data.get("printer")
-    _reconcile_pip(bool(ps and ps.get("printing")))
+    _reconcile_pip(_print_active(ps))
     return 200, {"ok": True, "pip": not showing}
 
 
 def _printer_poller():
     """Poll Moonraker for print state and reconcile the PiP visibility."""
+    global _pip_done_until
+    was_active = False
     while True:
         try:
             ps = fetch_printer_state()
             with _home_lock:
                 _home_data["printer"] = ps
-            _reconcile_pip(bool(ps and ps.get("printing")))
+            active = _print_active(ps)
+            if was_active and ps and ps.get("state") in ("complete", "cancelled", "error"):
+                _pip_done_until = time.time() + PIP_DONE_SECS   # show how it ended
+            if ps is not None:
+                was_active = active
+            _reconcile_pip(active)
         except Exception:  # noqa: BLE001
             pass
         time.sleep(8)
@@ -2026,7 +2099,7 @@ PUBLIC = {"/", "/remote", "/admin", "/settings", "/healthz", "/sw.js",
 PUBLIC_PREFIX = ("/fonts/", "/static/")
 # Browser-session requests must carry "X-TVK: 1" (a cross-site page cannot set
 # it), except plain page / image loads that only read.
-NO_CSRF_HEADER = {"/display", "/strip", "/api/kick/frame"}
+NO_CSRF_HEADER = {"/display", "/strip", "/pip", "/api/kick/frame"}
 
 # Old flat endpoints, used by Home Assistant rest_command, the TV pages and
 # the remote listener. GET (query string) and POST (JSON) both work.
@@ -2065,6 +2138,7 @@ API = {
     ("POST", "/api/kick/logout"): lambda h, p: action_kick_logout(),
     ("GET", "/api/kick/followed"): lambda h, p: action_kick_followed(),
     ("POST", "/api/quality"): lambda h, p: action_quality(p),
+    ("GET", "/api/printer"): lambda h, p: action_printer(),
     ("POST", "/api/profile/switch"): lambda h, p: switch_profile(p.get("id")),
     ("POST", "/api/profile/save"): lambda h, p: action_profile_save(p),
     ("POST", "/api/profile/delete"): lambda h, p: action_profile_delete(p),
@@ -2205,8 +2279,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(401, {"ok": False, "error": "sign in required"})
         if who == "session" and path not in NO_CSRF_HEADER and self.headers.get("X-TVK") != "1":
             return self._send(403, {"ok": False, "error": "missing X-TVK header"})
-        if method == "GET" and path in ("/display", "/strip"):
-            return self._file(DISPLAY_HTML if path == "/display" else STRIP_HTML,
+        if method == "GET" and path in ("/display", "/strip", "/pip"):
+            return self._file({"/display": DISPLAY_HTML, "/strip": STRIP_HTML, "/pip": PIP_HTML}[path],
                               "text/html; charset=utf-8")
         if method == "GET" and path == "/api/kick/frame":
             frame = KICK.get_frame()

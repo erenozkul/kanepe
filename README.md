@@ -26,7 +26,8 @@ web panel.
   dropping, remote service down) to Home Assistant.
 - **Profiles**: everyone in the house gets their own Kick account, favourites, home
   screen settings and notifications. The TV asks "Who's watching?" when it turns on.
-- **Printer camera** picture-in-picture while a Klipper/Moonraker printer is printing.
+- **Printer camera** picture-in-picture while a Klipper/Moonraker printer is printing,
+  with progress, time left, layer and temperatures; shows how the print ended.
 - **Web panel** (installable as an app on your phone): remote, channels, Kick sign-in,
   settings, Home Assistant, security, logs. English and Turkish.
 
