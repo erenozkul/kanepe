@@ -8,8 +8,8 @@
 <p align="center"><em>A couch-first stream kiosk for Raspberry Pi.</em></p>
 
 <p align="center">
-  <a href="https://github.com/erenozkul/kanepe/releases/latest"><img src="https://img.shields.io/github/v/release/erenozkul/kanepe" alt="Latest release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/erenozkul/kanepe" alt="License: MIT"></a>
+  <a href="https://github.com/erenozkul/kanepe/releases/latest"><img src="https://badgen.net/github/release/erenozkul/kanepe" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://badgen.net/github/license/erenozkul/kanepe" alt="License: MIT"></a>
 </p>
 
 Turn a Raspberry Pi behind your TV into a living-room screen for **Kick** live streams
